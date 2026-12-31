@@ -758,7 +758,7 @@ def format_safe_sv_display(savedvars_path: Path | None) -> str:
     parts = list(savedvars_path.parts)
     for i, part in enumerate(parts):
         if part.lower() == "account" and i + 1 < len(parts):
-            parts[i + 1] = "<Account>"
+            parts[i + 1] = "&lt;Account&gt;"
             break
     try:
         # Mostrar desde _forever_ (o ultimas 4 partes) para que sea limpio y legible
