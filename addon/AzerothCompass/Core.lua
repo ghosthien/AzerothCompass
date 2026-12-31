@@ -939,7 +939,7 @@ local function DumpMapCatalog()
     ))
 end
 
-local ADDON_ICON_PATH = "Interface\\AddOns\\AzerothCompass\\icon"
+local ADDON_ICON_PATH = "Interface\\AddOns\\AzerothCompass\\icon.png"
 local connectModal = nil
 local minimapBtn = nil
 local welcomeChecked = false
@@ -1167,25 +1167,21 @@ local function CreateMinimapButton()
     btn:RegisterForDrag("LeftButton")
 
     local bg = btn:CreateTexture(nil, "BACKGROUND")
-    bg:SetSize(20, 20)
+    bg:SetSize(24, 24)
     bg:SetPoint("CENTER", btn, "CENTER", 0, 0)
-    bg:SetColorTexture(0.05, 0.08, 0.14, 1)
+    bg:SetTexture(136467) -- Interface\Minimap\UI-Minimap-Background
 
     local icon = btn:CreateTexture(nil, "ARTWORK")
     icon:SetSize(20, 20)
     icon:SetPoint("CENTER", btn, "CENTER", 0, 0)
     icon:SetTexture(ADDON_ICON_PATH)
-    icon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
-    if icon.SetMask then
-        pcall(icon.SetMask, icon, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
-    end
 
     local border = btn:CreateTexture(nil, "OVERLAY")
-    border:SetSize(53, 53)
+    border:SetSize(50, 50)
     border:SetPoint("TOPLEFT", btn, "TOPLEFT", 0, 0)
-    border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+    border:SetTexture(136430) -- Interface\Minimap\MiniMap-TrackingBorder
 
-    btn:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight", "ADD")
+    btn:SetHighlightTexture(136477, "ADD") -- Interface\Minimap\UI-Minimap-ZoomButton-Highlight
 
     btn:SetScript("OnDragStart", function(self)
         self.isDragging = true

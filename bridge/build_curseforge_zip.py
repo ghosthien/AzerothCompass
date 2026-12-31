@@ -33,7 +33,7 @@ def build_zip() -> Path:
     DIST_DIR.mkdir(parents=True, exist_ok=True)
     out_zip = DIST_DIR / f"AzerothCompass-v{version}.zip"
 
-    allowed_exts = {".toc", ".lua", ".tga", ".blp", ".txt", ".md"}
+    allowed_exts = {".toc", ".lua", ".png", ".tga", ".blp", ".txt", ".md"}
     added = []
 
     with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
