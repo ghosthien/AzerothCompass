@@ -55,6 +55,7 @@ On first run, it automatically creates `.venv`, installs dependencies, extracts 
 ### Real-Time Sync Without `/reload`
 - **Live Movement & Facing:** 5 Hz read-only tracking smoothly interpolated to 60 FPS on your device.
 - **Live Quests, Bags & Gold (Pixel Stream v2):** Accepting, progressing, completing, or turning in quests — as well as bag free slots and gold updates — sync automatically over the same `60×1 px` strip in ~1–2 seconds with **no `/reload` required**. Use `/ac r` (or right-click the minimap ghost button) only if you want to refresh the detailed item-by-item bag list.
+- **Optional Questie Compatibility:** AzerothCompass works 100% standalone using WoW's native quest APIs. If you also use **Questie** (or any Questie-based database addon), AzerothCompass automatically reads its map pins in read-only mode as a fallback for classic/hint quests that Blizzard does not mark natively.
 
 ### In-Game Commands & Minimap Button
 *(Both `/ac` and `/atm` work identically)*
@@ -69,7 +70,7 @@ On first run, it automatically creates `.venv`, installs dependencies, extracts 
 
 ### Safety, Compliance & Visual Notice
 - **100% Read-Only:** Never reads WoW process memory, never injects DLLs, never sends clicks/keys, and never captures full-screen video.
-- **Visual Notice (`60×1 px` Real-Time Strip):** To stream live position, quests, and gold without reading game memory, the addon renders a virtually imperceptible, dimmed **`60×1 px`** strip (`1 px` tall, locked to physical pixels so it never scales up on high-DPI monitors) at the very top-left edge of your screen. It is completely intentional and safe; you can resize it with `/ac pixel size 3` (`90×2 px`) or hide it completely anytime with `/ac pixel off`.
+- **Visual Notice (`60×1 px` Real-Time Strip & Calibrate Pixel):** To stream live position, quests, and gold without reading game memory, the addon renders a virtually imperceptible, dimmed **`60×1 px`** strip (`1 px` tall, locked to physical pixels so it never scales up on high-DPI monitors) at the very top-left edge of your screen. **Keep that tiny top-left corner uncovered** (avoid placing FPS/Discord overlays or other windows directly on top of it). You can use the **Calibrate Pixel** button inside `/ac connect` (or `/ac pixel calibrate`) to highlight its exact position for 6 seconds and verify nothing is blocking it, resize it with `/ac pixel size 3` (`90×2 px`), or hide it completely with `/ac pixel off`.
 
   ![Zoomed preview of the 60x1 px real-time strip at the top-left edge](assets/pixel-strip-preview.png)
 
@@ -121,6 +122,7 @@ La primera vez el script crea `.venv`, instala las dependencias automáticamente
 ### Sincronización en tiempo real sin `/reload`
 - **Movimiento y orientación en vivo:** lectura a 5 Hz interpolada suavemente a 60 FPS en tu dispositivo.
 - **Misiones, bolsas y oro en vivo (Pixel Stream v2):** al aceptar, avanzar, completar o entregar misiones —así como al cambiar tu espacio libre de bolsas u oro—, los cambios se transmiten automáticamente por la misma micro-línea de `60×1 px` en ~1–2 segundos **sin necesidad de hacer `/reload`**. Usa `/ac r` (o clic derecho en el botón del fantasma del minimapa) solo si deseas refrescar la lista detallada de cada objeto dentro de tus bolsas.
+- **Compatibilidad opcional con Questie:** AzerothCompass funciona 100 % por sí solo con las APIs nativas de WoW. Además, si tienes **Questie** instalado (o cualquier base de datos compatible con Questie), AzerothCompass lee automáticamente sus pines en modo solo lectura como respaldo para misiones clásicas o de pistas que Blizzard no marca de forma nativa.
 
 ### Comandos en WoW y botón del minimapa
 *(Alias disponibles: `/ac` o `/atm`)*
@@ -135,7 +137,7 @@ La primera vez el script crea `.venv`, instala las dependencias automáticamente
 
 ### Seguridad, cumplimiento y aviso visual
 - **100 % solo lectura:** no lee memoria del proceso de WoW, no inyecta DLLs, no envía clics ni teclas y no captura pantalla completa.
-- **Aviso visual (micro-línea de `60×1 px` en tiempo real):** para transmitir tu posición, misiones y oro en vivo sin leer la memoria del juego, el addon dibuja una micro-línea prácticamente imperceptible de **`60×1 px`** (`1` solo píxel de alto, bloqueada en píxeles físicos para que nunca se agrande en monitores de alto DPI) con brillo atenuado en la esquina superior izquierda. Es completamente intencional y segura; puedes agrandarla si usas escalado fraccional con `/ac pixel size 3` (`90×2 px`) u ocultarla por completo con `/ac pixel off`.
+- **Aviso visual (micro-línea de `60×1 px` y botón *Calibrar Pixel*):** para transmitir tu posición, misiones y oro en vivo sin leer la memoria del juego, el addon dibuja una micro-línea prácticamente imperceptible de **`60×1 px`** (`1` solo píxel de alto, bloqueada en píxeles físicos para que nunca se agrande en monitores de alto DPI) con brillo atenuado en la esquina superior izquierda. **Esa pequeña esquina debe permanecer destapada** (sin overlays de FPS/Discord ni otras ventanas encima). El botón **Calibrar Pixel** del modal `/ac connect` (o `/ac pixel calibrate`) sirve solo como diagnóstico para resaltar su ubicación 6 segundos y comprobar que nada la tape; también puedes ajustarla con `/ac pixel size 3` (`90×2 px`) u ocultarla por completo con `/ac pixel off`.
 
   ![Vista ampliada de la micro-línea de 60×1 px en la esquina superior izquierda](assets/pixel-strip-preview.png)
 
