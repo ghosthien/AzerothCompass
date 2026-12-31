@@ -3,6 +3,7 @@
 ## Notes: Live interactive companion map for iPad, mobile, and second-monitor browsers (WoW: Forever).
 ## Author: Ghost
 ## Version: 1.0.0
+## IconTexture: Interface\AddOns\AzerothCompass\icon
 ## AllowLoadGameType: camelot
 ## SavedVariables: AzerothCompassDB
 

@@ -792,7 +792,10 @@ local function DumpMapCatalog()
     ))
 end
 
+local ADDON_ICON_PATH = "Interface\\AddOns\\AzerothCompass\\icon"
 local connectModal = nil
+local minimapBtn = nil
+local welcomeChecked = false
 
 local function GetConfiguredPort()
     AzerothCompassDB = AzerothCompassDB or {}
@@ -803,8 +806,38 @@ local function GetConfiguredPort()
     return 8080
 end
 
-local function ShowConnectModal()
+local function CreateCleanEditBox(name, parent, width, height, numeric)
+    local eb = CreateFrame("EditBox", name, parent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    eb:SetSize(width, height)
+    eb:SetAutoFocus(false)
+    eb:SetFontObject(ChatFontNormal or GameFontHighlight)
+    eb:SetTextInsets(8, 8, 0, 0)
+    if numeric then eb:SetNumeric(true) end
+    if eb.SetBackdrop then
+        eb:SetBackdrop({
+            bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
+            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+            tile = true, tileSize = 16, edgeSize = 12,
+            insets = { left = 3, right = 3, top = 3, bottom = 3 }
+        })
+        eb:SetBackdropColor(0.05, 0.07, 0.11, 0.92)
+        eb:SetBackdropBorderColor(0.78, 0.64, 0.36, 0.75)
+    else
+        local bg = eb:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints(eb)
+        bg:SetColorTexture(0.05, 0.07, 0.11, 0.92)
+    end
+    eb:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    eb:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+    return eb
+end
+
+local function ShowConnectModal(toggle)
     if connectModal then
+        if toggle and connectModal:IsShown() then
+            connectModal:Hide()
+            return
+        end
         local port = GetConfiguredPort()
         if connectModal.portBox then connectModal.portBox:SetText(tostring(port)) end
         if connectModal.urlBox then connectModal.urlBox:SetText("http://localhost:" .. port .. "/qr") end
@@ -816,7 +849,7 @@ local function ShowConnectModal()
     end
 
     local m = CreateFrame("Frame", "AzerothCompassConnectModal", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    m:SetSize(460, 455)
+    m:SetSize(468, 470)
     m:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
     m:SetFrameStrata("DIALOG")
     m:SetMovable(true)
@@ -828,88 +861,80 @@ local function ShowConnectModal()
 
     if m.SetBackdrop then
         m:SetBackdrop({
-            bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
-            edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border",
+            bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+            edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
             tile = true, tileSize = 32, edgeSize = 24,
             insets = { left = 6, right = 6, top = 6, bottom = 6 }
         })
+        m:SetBackdropColor(0.06, 0.08, 0.12, 0.96)
     else
         local bg = m:CreateTexture(nil, "BACKGROUND")
         bg:SetAllPoints(m)
-        bg:SetColorTexture(0.06, 0.08, 0.12, 0.95)
+        bg:SetColorTexture(0.06, 0.08, 0.12, 0.96)
     end
 
     if UISpecialFrames then
         table.insert(UISpecialFrames, "AzerothCompassConnectModal")
     end
 
-    local closeBtn = CreateFrame("Button", nil, m, "UIPanelCloseButton")
-    closeBtn:SetPoint("TOPRIGHT", m, "TOPRIGHT", -4, -4)
+    local closeBtn = CreateFrame("Button", "AzerothCompassModalCloseBtn", m, "UIPanelCloseButton")
+    closeBtn:SetPoint("TOPRIGHT", m, "TOPRIGHT", -5, -5)
+
+    local logo = m:CreateTexture(nil, "ARTWORK")
+    logo:SetSize(36, 36)
+    logo:SetPoint("TOPLEFT", m, "TOPLEFT", 20, -16)
+    logo:SetTexture(ADDON_ICON_PATH)
 
     local title = m:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    title:SetPoint("TOP", m, "TOP", 0, -18)
+    title:SetPoint("LEFT", logo, "RIGHT", 10, 6)
     title:SetText("|cfff3d796AzerothCompass|r  |cff9eb0c7v1.0.0 · WoW: Forever|r")
 
     local sub = m:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    sub:SetPoint("TOP", title, "BOTTOM", 0, -6)
-    sub:SetWidth(410)
-    sub:SetJustifyH("CENTER")
-    sub:SetText("Conecta tu |cff5ec2ffiPad, celular o 2do monitor|r en 3 pasos (100 % solo lectura):")
+    sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+    sub:SetText("Mapa interactivo para |cff5ec2ffiPad, celular y 2do monitor|r (100 % solo lectura)")
 
     local steps = m:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    steps:SetPoint("TOPLEFT", m, "TOPLEFT", 22, -66)
-    steps:SetWidth(412)
+    steps:SetPoint("TOPLEFT", m, "TOPLEFT", 22, -68)
+    steps:SetWidth(424)
     steps:SetJustifyH("LEFT")
     steps:SetSpacing(4)
     steps:SetText(
         "|cfff3d7961.|r Instala |cffffffffPython 3.10+|r (en Windows marca 'Add Python to PATH') y descarga el puente gratuito desde GitHub (link abajo).\n" ..
         "|cfff3d7962.|r Haz doble clic en |cffffffffiniciar_windows.bat|r (o |cffffffffiniciar_mac_linux.sh|r). El puente abrira automaticamente el |cff5ec2ffcodigo QR|r en tu navegador para escanearlo desde tu iPad/celular.\n" ..
-        "|cfff3d7963.|r Tu posicion se mueve en vivo mediante una micro-linea ultra-discreta de |cffffffff60x1 px|r en la esquina superior izquierda (100 % solo lectura; ocultable con |cfff3d796/ac pixel off|r). Usa |cfff3d796/ac r|r para sincronizar misiones y bolsas."
+        "|cfff3d7963.|r Tu posicion se mueve en vivo mediante una micro-linea ultra-discreta de |cffffffff60x1 px|r en la esquina superior izquierda (ocultable con |cfff3d796/ac pixel off|r). Usa |cfff3d796/ac r|r o clic derecho en el boton del minimapa para refrescar misiones y bolsas."
     )
 
     -- URL oficial del Companion Bridge en GitHub
     local ghLbl = m:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    ghLbl:SetPoint("TOPLEFT", m, "TOPLEFT", 22, -210)
-    ghLbl:SetText("Descargar puente local (clic + Ctrl+C para copiar):")
+    ghLbl:SetPoint("TOPLEFT", m, "TOPLEFT", 22, -214)
+    ghLbl:SetText("Descargar puente local en GitHub (clic + Ctrl+C para copiar):")
 
-    local ghBox = CreateFrame("EditBox", nil, m, "InputBoxTemplate")
-    ghBox:SetSize(402, 24)
-    ghBox:SetPoint("TOPLEFT", ghLbl, "BOTTOMLEFT", 6, -4)
-    ghBox:SetAutoFocus(false)
+    local ghBox = CreateCleanEditBox("AzerothCompassModalGitHubBox", m, 422, 24, false)
+    ghBox:SetPoint("TOPLEFT", ghLbl, "BOTTOMLEFT", 0, -4)
     ghBox:SetText("https://github.com/ghosthien/AzerothCompass")
-    ghBox:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
 
     -- Selector de puerto configurable
     local portLbl = m:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    portLbl:SetPoint("TOPLEFT", ghBox, "BOTTOMLEFT", -6, -10)
-    portLbl:SetText("Puerto local (si 8080 esta ocupado, el puente elige uno libre):")
+    portLbl:SetPoint("TOPLEFT", ghBox, "BOTTOMLEFT", 0, -10)
+    portLbl:SetText("Puerto local (si 8080 esta ocupado, el puente busca uno libre):")
 
-    local portBox = CreateFrame("EditBox", nil, m, "InputBoxTemplate")
-    portBox:SetSize(72, 24)
-    portBox:SetPoint("TOPLEFT", portLbl, "BOTTOMLEFT", 6, -6)
-    portBox:SetAutoFocus(false)
-    portBox:SetNumeric(true)
+    local portBox = CreateCleanEditBox("AzerothCompassModalPortBox", m, 74, 24, true)
+    portBox:SetPoint("TOPLEFT", portLbl, "BOTTOMLEFT", 0, -5)
     portBox:SetMaxLetters(5)
 
     local urlLbl = m:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    urlLbl:SetPoint("TOPLEFT", portBox, "BOTTOMLEFT", -6, -10)
-    urlLbl:SetText("URL del Codigo QR (si no se abre sola en tu PC):")
+    urlLbl:SetPoint("TOPLEFT", portBox, "BOTTOMLEFT", 0, -10)
+    urlLbl:SetText("URL del Codigo QR (si no se abre automaticamente en tu PC):")
 
-    local urlBox = CreateFrame("EditBox", nil, m, "InputBoxTemplate")
-    urlBox:SetSize(402, 24)
-    urlBox:SetPoint("TOPLEFT", urlLbl, "BOTTOMLEFT", 6, -4)
-    urlBox:SetAutoFocus(false)
-    urlBox:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+    local urlBox = CreateCleanEditBox("AzerothCompassModalUrlBox", m, 422, 24, false)
+    urlBox:SetPoint("TOPLEFT", urlLbl, "BOTTOMLEFT", 0, -4)
 
     local cmdLbl = m:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    cmdLbl:SetPoint("TOPLEFT", urlBox, "BOTTOMLEFT", -6, -10)
+    cmdLbl:SetPoint("TOPLEFT", urlBox, "BOTTOMLEFT", 0, -10)
     cmdLbl:SetText("Archivo / comando para iniciar el puente en tu PC:")
 
-    local cmdBox = CreateFrame("EditBox", nil, m, "InputBoxTemplate")
-    cmdBox:SetSize(402, 24)
-    cmdBox:SetPoint("TOPLEFT", cmdLbl, "BOTTOMLEFT", 6, -4)
-    cmdBox:SetAutoFocus(false)
-    cmdBox:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+    local cmdBox = CreateCleanEditBox("AzerothCompassModalCmdBox", m, 422, 24, false)
+    cmdBox:SetPoint("TOPLEFT", cmdLbl, "BOTTOMLEFT", 0, -4)
 
     local function applyPort(newPort)
         local p = tonumber(newPort)
@@ -933,14 +958,14 @@ local function ShowConnectModal()
     -- Botones rapidos de puertos alternativos
     local presets = { 8080, 8081, 8888, 9090 }
     for idx, pVal in ipairs(presets) do
-        local pb = CreateFrame("Button", nil, m, "UIPanelButtonTemplate")
+        local pb = CreateFrame("Button", "AzerothCompassModalPreset" .. idx, m, "UIPanelButtonTemplate")
         pb:SetSize(56, 22)
         pb:SetPoint("LEFT", portBox, "RIGHT", 10 + (idx - 1) * 62, 0)
         pb:SetText(tostring(pVal))
         pb:SetScript("OnClick", function() applyPort(pVal) end)
     end
 
-    local calBtn = CreateFrame("Button", nil, m, "UIPanelButtonTemplate")
+    local calBtn = CreateFrame("Button", "AzerothCompassModalCalBtn", m, "UIPanelButtonTemplate")
     calBtn:SetSize(130, 24)
     calBtn:SetPoint("BOTTOMLEFT", m, "BOTTOMLEFT", 22, 30)
     calBtn:SetText("Calibrar Pixel")
@@ -948,7 +973,7 @@ local function ShowConnectModal()
         if NS.Pixel and NS.Pixel.Calibrate then NS.Pixel.Calibrate() end
     end)
 
-    local okBtn = CreateFrame("Button", nil, m, "UIPanelButtonTemplate")
+    local okBtn = CreateFrame("Button", "AzerothCompassModalOkBtn", m, "UIPanelButtonTemplate")
     okBtn:SetSize(120, 24)
     okBtn:SetPoint("BOTTOMRIGHT", m, "BOTTOMRIGHT", -22, 30)
     okBtn:SetText("Entendido")
@@ -971,6 +996,114 @@ local function ShowConnectModal()
     m:Show()
 end
 
+local function UpdateMinimapButtonPosition(angleDeg)
+    if not minimapBtn or not Minimap then return end
+    local rad = math.rad(angleDeg or 215)
+    local radius = ((Minimap:GetWidth() or 140) / 2) + 8
+    local x = math.cos(rad) * radius
+    local y = math.sin(rad) * radius
+    minimapBtn:ClearAllPoints()
+    minimapBtn:SetPoint("CENTER", Minimap, "CENTER", x, y)
+end
+
+local function CreateMinimapButton()
+    if minimapBtn or not Minimap then return end
+
+    AzerothCompassDB = AzerothCompassDB or {}
+    local angle = SafeNum(AzerothCompassDB.minimapAngle) or 215
+
+    local btn = CreateFrame("Button", "AzerothCompassMinimapButton", Minimap)
+    btn:SetSize(31, 31)
+    btn:SetFrameStrata("MEDIUM")
+    btn:SetFrameLevel(8)
+    btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    btn:RegisterForDrag("LeftButton")
+
+    local bg = btn:CreateTexture(nil, "BACKGROUND")
+    bg:SetSize(20, 20)
+    bg:SetPoint("CENTER", btn, "CENTER", 0, 0)
+    bg:SetColorTexture(0.05, 0.08, 0.14, 1)
+
+    local icon = btn:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(20, 20)
+    icon:SetPoint("CENTER", btn, "CENTER", 0, 0)
+    icon:SetTexture(ADDON_ICON_PATH)
+    icon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
+    if icon.SetMask then
+        pcall(icon.SetMask, icon, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
+    end
+
+    local border = btn:CreateTexture(nil, "OVERLAY")
+    border:SetSize(53, 53)
+    border:SetPoint("TOPLEFT", btn, "TOPLEFT", 0, 0)
+    border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+
+    btn:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight", "ADD")
+
+    btn:SetScript("OnDragStart", function(self)
+        self.isDragging = true
+        self:SetScript("OnUpdate", function()
+            local mx, my = Minimap:GetCenter()
+            local cx, cy = GetCursorPosition()
+            local scale = Minimap:GetEffectiveScale() or 1
+            if mx and my and cx and cy and scale > 0 then
+                cx, cy = cx / scale, cy / scale
+                local newAngle = math.deg(math.atan2(cy - my, cx - mx))
+                AzerothCompassDB = AzerothCompassDB or {}
+                AzerothCompassDB.minimapAngle = newAngle
+                UpdateMinimapButtonPosition(newAngle)
+            end
+        end)
+    end)
+
+    btn:SetScript("OnDragStop", function(self)
+        self.isDragging = false
+        self:SetScript("OnUpdate", nil)
+    end)
+
+    btn:SetScript("OnClick", function(_, button)
+        if button == "LeftButton" then
+            pcall(ShowConnectModal, true)
+        elseif button == "RightButton" then
+            if IsShiftKeyDown and IsShiftKeyDown() and NS.Pixel then
+                NS.Pixel.SetEnabled(not NS.Pixel.IsEnabled())
+            else
+                BuildPayload("MANUAL_SYNC")
+                ReloadUI()
+            end
+        end
+    end)
+
+    btn:SetScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:AddLine("|cfff3d796AzerothCompass|r |cff9eb0c7v1.0.0|r")
+        local port = GetConfiguredPort()
+        local pxState = (NS.Pixel and NS.Pixel.IsEnabled()) and "|cff3dd68cON (60x1 px)|r" or "|cffff6b6bOFF|r"
+        GameTooltip:AddLine("QR local: |cff5ec2ffhttp://localhost:" .. port .. "/qr|r", 0.85, 0.9, 0.96)
+        GameTooltip:AddLine("Tiempo real (Pixel): " .. pxState, 0.85, 0.9, 0.96)
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine("|cfff3d796Clic izquierdo:|r Abrir guia de conexion y QR", 1, 1, 1)
+        GameTooltip:AddLine("|cfff3d796Clic derecho:|r Sincronizar misiones/bolsas (/ac r)", 1, 1, 1)
+        GameTooltip:AddLine("|cfff3d796Shift + Clic derecho:|r Activar/ocultar linea Pixel", 1, 1, 1)
+        GameTooltip:AddLine("|cff9eb0c7Arrastra para mover alrededor del minimapa|r")
+        GameTooltip:Show()
+    end)
+
+    btn:SetScript("OnLeave", function()
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+
+    minimapBtn = btn
+    UpdateMinimapButtonPosition(angle)
+
+    if AzerothCompassDB.minimapHidden then
+        btn:Hide()
+    else
+        btn:Show()
+    end
+end
+
 f:RegisterEvent("PLAYER_ENTERING_WORLD")
 f:RegisterEvent("PLAYER_LOGIN")
 f:RegisterEvent("ZONE_CHANGED_NEW_AREA")
@@ -989,14 +1122,22 @@ f:SetScript("OnEvent", function(_, event)
     if NS.Pixel and NS.Pixel.ForceUpdate then
         NS.Pixel.ForceUpdate()
     end
-    if event == "PLAYER_LOGIN" then
-        AzerothCompassDB = AzerothCompassDB or {}
-        if not AzerothCompassDB.seenWelcome and C_Timer and C_Timer.After then
-            C_Timer.After(2.0, function()
-                if not AzerothCompassDB.seenWelcome then
-                    ShowConnectModal()
+    if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
+        pcall(CreateMinimapButton)
+        if not welcomeChecked then
+            welcomeChecked = true
+            AzerothCompassDB = AzerothCompassDB or {}
+            if not AzerothCompassDB.seenWelcome then
+                if C_Timer and C_Timer.After then
+                    C_Timer.After(1.5, function()
+                        if not AzerothCompassDB.seenWelcome then
+                            pcall(ShowConnectModal, false)
+                        end
+                    end)
+                else
+                    pcall(ShowConnectModal, false)
                 end
-            end)
+            end
         end
     end
 end)
@@ -1009,6 +1150,7 @@ SlashCmdList["AZEROTHCOMPASS"] = function(msg)
         print("|cffc8a45d[AzerothCompass v1.0.0]|r Comandos disponibles (alias: /ac o /atm):")
         print("  |cfff3d796/ac|r                   - Muestra tu zona, mapID, coordenadas y misiones.")
         print("  |cfff3d796/ac connect|r           - Abre la guia de conexion, URL de QR y selector de puerto.")
+        print("  |cfff3d796/ac minimap|r           - Muestra u oculta el boton del minimapa.")
         print("  |cfff3d796/ac r|r                 - Guarda misiones/bolsas y recarga la interfaz.")
         print("  |cfff3d796/ac junk on|off|r       - Activa o desactiva venta automatica de objetos grises.")
         print("  |cfff3d796/ac pixel on|off|r      - Activa u oculta la tira en tiempo real (Pixel Bridge).")
@@ -1019,7 +1161,24 @@ SlashCmdList["AZEROTHCOMPASS"] = function(msg)
     end
 
     if msg == "connect" or msg == "qr" or msg == "guia" or msg == "guide" or msg == "setup" then
-        ShowConnectModal()
+        pcall(ShowConnectModal, false)
+        return
+    end
+
+    if msg == "minimap" then
+        CreateMinimapButton()
+        if minimapBtn then
+            AzerothCompassDB = AzerothCompassDB or {}
+            local hide = minimapBtn:IsShown()
+            AzerothCompassDB.minimapHidden = hide
+            if hide then
+                minimapBtn:Hide()
+                print("|cffc8a45d[AzerothCompass]|r Boton del minimapa ocultado. Usa |cfff3d796/ac minimap|r para mostrarlo de nuevo.")
+            else
+                minimapBtn:Show()
+                print("|cffc8a45d[AzerothCompass]|r Boton del minimapa visible.")
+            end
+        end
         return
     end
 
