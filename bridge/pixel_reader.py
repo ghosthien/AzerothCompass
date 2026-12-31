@@ -31,7 +31,7 @@ TWO_PI = math.pi * 2.0
 # Rectangulo pequeno de busqueda inicial (esquina superior izquierda de cada monitor)
 SEARCH_WIDTH = 360
 SEARCH_HEIGHT = 120
-MIN_CONTRAST = 45
+MIN_CONTRAST = 35
 
 
 @dataclass

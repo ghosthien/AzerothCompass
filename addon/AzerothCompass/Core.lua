@@ -816,7 +816,7 @@ local function ShowConnectModal()
     end
 
     local m = CreateFrame("Frame", "AzerothCompassConnectModal", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    m:SetSize(455, 425)
+    m:SetSize(460, 455)
     m:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
     m:SetFrameStrata("DIALOG")
     m:SetMovable(true)
@@ -864,12 +864,12 @@ local function ShowConnectModal()
     steps:SetText(
         "|cfff3d7961.|r Instala |cffffffffPython 3.10+|r (en Windows marca 'Add Python to PATH') y descarga el puente gratuito desde GitHub (link abajo).\n" ..
         "|cfff3d7962.|r Haz doble clic en |cffffffffiniciar_windows.bat|r (o |cffffffffiniciar_mac_linux.sh|r). El puente abrira automaticamente el |cff5ec2ffcodigo QR|r en tu navegador para escanearlo desde tu iPad/celular.\n" ..
-        "|cfff3d7963.|r Tu posicion se mueve en vivo. Usa |cfff3d796/ac r|r cuando quieras sincronizar misiones y bolsas."
+        "|cfff3d7963.|r Tu posicion se mueve en vivo mediante una micro-linea discreta de |cffffffff2 px|r en la esquina superior izquierda (100 % solo lectura; ocultable con |cfff3d796/ac pixel off|r). Usa |cfff3d796/ac r|r para sincronizar misiones y bolsas."
     )
 
     -- URL oficial del Companion Bridge en GitHub
     local ghLbl = m:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    ghLbl:SetPoint("TOPLEFT", m, "TOPLEFT", 22, -184)
+    ghLbl:SetPoint("TOPLEFT", m, "TOPLEFT", 22, -210)
     ghLbl:SetText("Descargar puente local (clic + Ctrl+C para copiar):")
 
     local ghBox = CreateFrame("EditBox", nil, m, "InputBoxTemplate")
@@ -1013,7 +1013,7 @@ SlashCmdList["AZEROTHCOMPASS"] = function(msg)
         print("  |cfff3d796/ac junk on|off|r       - Activa o desactiva venta automatica de objetos grises.")
         print("  |cfff3d796/ac pixel on|off|r      - Activa u oculta la tira en tiempo real (Pixel Bridge).")
         print("  |cfff3d796/ac pixel calibrate|r   - Muestra la tira con marcador durante 6 s.")
-        print("  |cfff3d796/ac pixel size 4|6|8|r  - Ajusta el tamano de celda en pixeles fisicos.")
+        print("  |cfff3d796/ac pixel size 2|3|4|6|r  - Ajusta el tamano de la micro-linea (defecto: 3 = 90x2 px).")
         print("  |cfff3d796/ac debug|r             - Muestra que APIs de pines/POIs devuelven datos.")
         return
     end
@@ -1071,7 +1071,7 @@ SlashCmdList["AZEROTHCOMPASS"] = function(msg)
             NS.Pixel.SetCellSize(sz)
         else
             print("|cffc8a45d[AzerothCompass Pixel]|r Estado: " .. (NS.Pixel.IsEnabled() and "ACTIVO" or "OCULTO") ..
-                  " | Uso: /ac pixel on | off | calibrate | size 4|6|8")
+                  " | Uso: /ac pixel on | off | calibrate | size 2|3|4|6")
         end
         return
     end

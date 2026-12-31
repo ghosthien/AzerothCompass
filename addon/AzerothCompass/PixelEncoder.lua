@@ -15,7 +15,8 @@ local ADDON_NAME, NS = ...
 --   Bytes 5..6   : Y normalizada 0..65535 (uint16 big-endian)
 --   Bytes 7..8   : Facing en [0, 2*pi) mapeado a 0..65535 (uint16 big-endian)
 --   Byte 9       : CRC-8 (polinomio 0x07, init 0x00) sobre bytes 0..8
--- Total: 30 celdas (3 sync + 27 datos). Con celdas de 4x4 px = 120x4 px.
+-- Total: 30 celdas (3 sync + 27 datos). Por defecto 3x2 px sin borde = 90x2 px
+-- con luminancia atenuada (0.62 sRGB = ~35 % brillo percibido, 100 % inmune a HDR).
 
 local SYNC_CELLS = 3
 local DATA_CELLS = 27
@@ -25,8 +26,10 @@ local UPDATE_INTERVAL = 0.20 -- 5 Hz
 local HEARTBEAT_INTERVAL = 1.00
 local TWO_PI = math.pi * 2
 
-local DEFAULT_CELL_SIZE = 4
-local BORDER_PX = 1
+local DEFAULT_CELL_SIZE = 3
+local CELL_HEIGHT = 2
+local BORDER_PX = 0
+local SIGNAL_HIGH = 0.62
 
 local pixelFrame = CreateFrame("Frame", "AzerothCompassPixelFrame", UIParent)
 pixelFrame:SetFrameStrata("TOOLTIP")
@@ -130,8 +133,9 @@ local function ApplyLayout()
         pixelFrame:SetScale(eff > 0 and (scale / eff) or 1)
     end
 
+    local cellH = (cellSize <= 3) and CELL_HEIGHT or cellSize
     local totalW = TOTAL_CELLS * cellSize + BORDER_PX * 2
-    local totalH = cellSize + BORDER_PX * 2
+    local totalH = cellH + BORDER_PX * 2
     pixelFrame:ClearAllPoints()
     pixelFrame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
     pixelFrame:SetSize(totalW, totalH)
@@ -139,15 +143,15 @@ local function ApplyLayout()
     for i = 1, TOTAL_CELLS do
         local tex = cells[i]
         tex:ClearAllPoints()
-        tex:SetSize(cellSize, cellSize)
+        tex:SetSize(cellSize, cellH)
         tex:SetPoint("TOPLEFT", pixelFrame, "TOPLEFT", BORDER_PX + (i - 1) * cellSize, -BORDER_PX)
     end
 
-    -- Cabecera fija de sincronizacion y calibracion HDR:
-    -- Celda 1: Magenta (1, 0, 1) | Celda 2: Cian (0, 1, 1) | Celda 3: Amarillo (1, 1, 0)
-    cells[1]:SetColorTexture(1, 0, 1, 1)
-    cells[2]:SetColorTexture(0, 1, 1, 1)
-    cells[3]:SetColorTexture(1, 1, 0, 1)
+    -- Cabecera fija de sincronizacion y calibracion HDR (brillo discreto SIGNAL_HIGH):
+    -- Celda 1: Magenta | Celda 2: Cian | Celda 3: Amarillo
+    cells[1]:SetColorTexture(SIGNAL_HIGH, 0, SIGNAL_HIGH, 1)
+    cells[2]:SetColorTexture(0, SIGNAL_HIGH, SIGNAL_HIGH, 1)
+    cells[3]:SetColorTexture(SIGNAL_HIGH, SIGNAL_HIGH, 0, 1)
 end
 
 local function GetBit(buf, bitIndex)
@@ -232,12 +236,12 @@ local function EncodeAndRender(force)
     bytesBuf[9] = bit.band(qface, 0xFF)
     bytesBuf[10] = ComputeCRC8(bytesBuf, 9)
 
-    -- Pintar 27 celdas de datos (3 bits por celda -> R, G, B en 0 o 1)
+    -- Pintar 27 celdas de datos (3 bits por celda -> R, G, B en 0 o SIGNAL_HIGH)
     for c = 0, DATA_CELLS - 1 do
         local baseBit = c * 3
-        local r = GetBit(bytesBuf, baseBit)
-        local g = GetBit(bytesBuf, baseBit + 1)
-        local b = GetBit(bytesBuf, baseBit + 2)
+        local r = GetBit(bytesBuf, baseBit) * SIGNAL_HIGH
+        local g = GetBit(bytesBuf, baseBit + 1) * SIGNAL_HIGH
+        local b = GetBit(bytesBuf, baseBit + 2) * SIGNAL_HIGH
         cells[SYNC_CELLS + 1 + c]:SetColorTexture(r, g, b, 1)
     end
 
@@ -278,8 +282,9 @@ local function SetEnabled(state, silent)
         EncodeAndRender(true)
         pixelFrame:SetScript("OnUpdate", OnUpdate)
         if not silent then
-            print(string.format("|cffc8a45d[AzerothCompass Pixel]|r Activado (%d celdas de %dx%d px en esquina superior izquierda).",
-                TOTAL_CELLS, cellSize, cellSize))
+            local cellH = (cellSize <= 3) and CELL_HEIGHT or cellSize
+            print(string.format("|cffc8a45d[AzerothCompass Pixel]|r Activado (%dx%d px discretos en esquina superior izquierda).",
+                TOTAL_CELLS * cellSize, cellH))
         end
     else
         pixelFrame:SetScript("OnUpdate", nil)
@@ -292,8 +297,8 @@ local function SetEnabled(state, silent)
 end
 
 local function SetCellSize(newSize)
-    if newSize ~= 4 and newSize ~= 6 and newSize ~= 8 then
-        print("|cffc8a45d[AzerothCompass Pixel]|r Tamano valido: 4, 6 u 8 px (ej: /ac pixel size 6).")
+    if newSize ~= 2 and newSize ~= 3 and newSize ~= 4 and newSize ~= 6 then
+        print("|cffc8a45d[AzerothCompass Pixel]|r Tamano valido: 2, 3, 4 o 6 px (ej: /ac pixel size 2). Por defecto: 3 (90x2 px).")
         return
     end
     cellSize = newSize
@@ -303,8 +308,9 @@ local function SetCellSize(newSize)
     if enabled then
         EncodeAndRender(true)
     end
+    local cellH = (cellSize <= 3) and CELL_HEIGHT or cellSize
     print(string.format("|cffc8a45d[AzerothCompass Pixel]|r Tamano de celda ajustado a %dx%d px (tira total: %dx%d px).",
-        cellSize, cellSize, TOTAL_CELLS * cellSize + BORDER_PX * 2, cellSize + BORDER_PX * 2))
+        cellSize, cellH, TOTAL_CELLS * cellSize + BORDER_PX * 2, cellH + BORDER_PX * 2))
 end
 
 local function TriggerCalibrate()
@@ -336,7 +342,7 @@ initFrame:SetScript("OnEvent", function(_, event)
             enabled = true
         end
         local savedSize = SafeNum(AzerothCompassDB.pixelSize)
-        if savedSize == 4 or savedSize == 6 or savedSize == 8 then
+        if savedSize == 2 or savedSize == 3 or savedSize == 4 or savedSize == 6 then
             cellSize = savedSize
         end
         SetEnabled(enabled, true)
