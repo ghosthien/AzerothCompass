@@ -751,16 +751,35 @@ async def maps_handler(_request):
     return web.json_response({"maps": list_installed_maps()})
 
 
+def format_safe_sv_display(savedvars_path: Path | None) -> str:
+    """Oculta el ID de cuenta de Blizzard en /qr para proteger privacidad en capturas o streams."""
+    if not savedvars_path:
+        return "Not configured (Demo Mode)"
+    parts = list(savedvars_path.parts)
+    for i, part in enumerate(parts):
+        if part.lower() == "account" and i + 1 < len(parts):
+            parts[i + 1] = "<Account>"
+            break
+    try:
+        # Mostrar desde _forever_ (o ultimas 4 partes) para que sea limpio y legible
+        for i, part in enumerate(parts):
+            if part.startswith("_") and part.endswith("_"):
+                return "...\\" + "\\".join(parts[i:])
+    except Exception:
+        pass
+    return "...\\" + "\\".join(parts[-4:])
+
+
 def build_qr_handler(url: str, savedvars_path: Path | None):
     async def qr_handler(_request):
         svg = make_qr_svg(url)
-        sv_text = str(savedvars_path) if savedvars_path else "No configurada (Modo Demo)"
+        sv_text = format_safe_sv_display(savedvars_path)
         html = f"""<!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Conectar dispositivo - AzerothCompass</title>
+  <title>Connect Device - AzerothCompass</title>
   <link rel="icon" type="image/png" href="/icon-192.png" />
   <style>
     body {{
@@ -769,10 +788,19 @@ def build_qr_handler(url: str, savedvars_path: Path | None):
       color: #f0eadc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }}
     .card {{
+      position: relative;
       background: rgba(16, 20, 29, 0.9); border: 1px solid rgba(200, 164, 93, 0.5);
       border-radius: 20px; padding: 32px; max-width: 460px; text-align: center;
       box-shadow: 0 20px 50px rgba(0,0,0,0.55);
     }}
+    .lang-btn {{
+      position: absolute; top: 14px; right: 14px;
+      padding: 4px 11px; border-radius: 999px;
+      border: 1px solid rgba(200, 164, 93, 0.45);
+      background: rgba(200, 164, 93, 0.14); color: #f3d796;
+      font-size: 0.76rem; font-weight: 700; cursor: pointer;
+    }}
+    .lang-btn:hover {{ background: rgba(200, 164, 93, 0.28); }}
     h1 {{ margin: 0 0 8px; color: #f3d796; font-size: 1.5rem; }}
     p {{ color: #a9b6c9; line-height: 1.5; font-size: 0.95rem; }}
     .qr-box {{
@@ -792,14 +820,40 @@ def build_qr_handler(url: str, savedvars_path: Path | None):
 </head>
 <body>
   <div class="card">
+    <button id="qrLangBtn" class="lang-btn" title="Switch language ES/EN">EN</button>
     <img src="/icon-192.png" alt="AzerothCompass" style="width:68px;height:68px;border-radius:16px;margin-bottom:10px;border:1px solid rgba(200,164,93,0.5);box-shadow:0 6px 18px rgba(0,0,0,0.45);" onerror="this.style.display='none'" />
     <h1>AzerothCompass</h1>
-    <p>Escanea este codigo QR con tu <b>iPad o celular</b> en el mismo Wi-Fi, o abre el enlace en un <b>segundo monitor</b>.</p>
+    <p id="qrSub">Scan this QR code with your <b>iPad or smartphone</b> on the same Wi-Fi, or open the link on a <b>second monitor</b>.</p>
     <div class="qr-box">{svg}</div><br/>
     <a class="url" href="{url}">{url}</a>
-    <p style="margin-top:16px;">En Safari toca <b>Compartir &rarr; Anadir a pantalla de inicio</b> para usarlo en pantalla completa.</p>
-    <div class="meta"><b>SavedVariables:</b><br/>{sv_text}<br/><br/><b>© 2026 Ghost · WoW: Forever</b></div>
+    <p id="qrSafari" style="margin-top:16px;">In Safari, tap <b>Share &rarr; Add to Home Screen</b> to launch full-screen like a native app.</p>
+    <div class="meta"><b>SavedVariables:</b><br/>{sv_text}<br/><br/><b>&copy; 2026 Ghost &middot; WoW: Forever</b></div>
   </div>
+  <script>
+    let lang = localStorage.getItem("ac_lang") || ((navigator.language || "en").toLowerCase().startsWith("es") ? "es" : "en");
+    function applyQrLang() {{
+      const btn = document.getElementById("qrLangBtn");
+      const sub = document.getElementById("qrSub");
+      const saf = document.getElementById("qrSafari");
+      if (lang === "es") {{
+        document.title = "Conectar dispositivo - AzerothCompass";
+        btn.textContent = "EN";
+        sub.innerHTML = "Escanea este c&oacute;digo QR con tu <b>iPad o celular</b> en el mismo Wi-Fi, o abre el enlace en un <b>segundo monitor</b>.";
+        saf.innerHTML = "En Safari toca <b>Compartir &rarr; A&ntilde;adir a pantalla de inicio</b> para usarlo en pantalla completa.";
+      }} else {{
+        document.title = "Connect Device - AzerothCompass";
+        btn.textContent = "ES";
+        sub.innerHTML = "Scan this QR code with your <b>iPad or smartphone</b> on the same Wi-Fi, or open the link on a <b>second monitor</b>.";
+        saf.innerHTML = "In Safari, tap <b>Share &rarr; Add to Home Screen</b> to launch full-screen like a native app.";
+      }}
+    }}
+    document.getElementById("qrLangBtn").onclick = () => {{
+      lang = lang === "es" ? "en" : "es";
+      try {{ localStorage.setItem("ac_lang", lang); }} catch (_e) {{}}
+      applyQrLang();
+    }};
+    applyQrLang();
+  </script>
 </body>
 </html>"""
         return web.Response(text=html, content_type="text/html")

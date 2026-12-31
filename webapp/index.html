@@ -849,8 +849,8 @@
 
   <div id="closedOverlay" class="closed-overlay">
     <img src="/icon-512.png" alt="AzerothCompass" class="splash-logo" style="width:92px;height:92px;" />
-    <h2 class="splash-title" style="font-size:1.3rem;">Sesión en vivo cerrada</h2>
-    <p class="splash-sub">Conexión desconectada correctamente. Ya puedes cerrar esta pestaña o ventana.</p>
+    <h2 id="closedTitle" class="splash-title" style="font-size:1.3rem;">Sesión en vivo cerrada</h2>
+    <p id="closedDesc" class="splash-sub">Conexión desconectada correctamente. Ya puedes cerrar esta pestaña o ventana.</p>
     <button id="btnResumeSession" class="closed-btn">Volver a conectar</button>
     <p style="font-size:0.72rem; color:#6d7d94; margin-top:10px;">AzerothCompass · © 2026 Ghost · WoW: Forever</p>
   </div>
@@ -876,7 +876,7 @@
 
   <div id="bagsPopover" class="bags-popover ui-chrome">
     <div class="panel-header">
-      <span>Bolsas (Solo lectura)</span>
+      <span id="bagsTitle">Bolsas (Solo lectura)</span>
       <button id="btnCloseBags" class="gps-clear-btn" title="Cerrar">✕</button>
     </div>
     <div class="bags-summary">
@@ -887,7 +887,7 @@
       <div class="bags-bar-track"><div id="bagsBarFill" class="bags-bar-fill" style="width:0%;"></div></div>
       <div class="bags-summary-row" style="font-size:0.72rem;">
         <span id="bagsJunkLabel">Grises vendibles: --</span>
-        <span style="opacity:0.75;">/ac r actualiza</span>
+        <span id="bagsRefreshHint" style="opacity:0.75;">/ac r actualiza</span>
       </div>
     </div>
     <div class="search-wrap">
@@ -916,7 +916,7 @@
 
   <aside id="questPanel" class="quest-panel ui-chrome">
     <div class="panel-header">
-      <span>Misiones (<span id="questCount">0</span>)</span>
+      <span><span id="questsTitleLbl">Misiones</span> (<span id="questCount">0</span>)</span>
       <div class="panel-header-right">
         <button id="btnCloseQuests" class="gps-clear-btn panel-close-btn" title="Cerrar misiones">✕</button>
       </div>
@@ -941,26 +941,26 @@
 
   <div id="layersPopover" class="layers-popover ui-chrome">
     <div class="layers-title">
-      <span>Capas del mapa</span>
+      <span id="layersTitleLbl">Capas del mapa</span>
       <span id="customPinCount" style="font-size:0.72rem; opacity:0.8;">0 pines</span>
     </div>
-    <label class="layer-row"><span>Misiones activas (!)</span><input type="checkbox" id="chkActiveQuests" checked /></label>
-    <label class="layer-row"><span>Misiones listas (?)</span><input type="checkbox" id="chkDoneQuests" checked /></label>
-    <label class="layer-row"><span>Grupo</span><input type="checkbox" id="chkParty" checked /></label>
-    <label class="layer-row"><span>Pines propios</span><input type="checkbox" id="chkCustomPins" checked /></label>
-    <label class="layer-row"><span>Transporte y vuelos</span><input type="checkbox" id="chkTransport" checked /></label>
-    <label class="layer-row"><span>Reparar / Vender (yunque)</span><input type="checkbox" id="chkRepair" checked /></label>
-    <label class="layer-row"><span>Correo y Subastas</span><input type="checkbox" id="chkMailAuction" checked /></label>
-    <label class="layer-row"><span>Instructores de clase</span><input type="checkbox" id="chkClassTrainers" checked /></label>
-    <label class="layer-row"><span>Instructores de profesión</span><input type="checkbox" id="chkProfTrainers" checked /></label>
-    <label class="layer-row"><span>Enlaces entre zonas</span><input type="checkbox" id="chkZoneLinks" checked /></label>
-    <label class="layer-row"><span>Rastro recorrido</span><input type="checkbox" id="chkTrail" /></label>
-    <label class="layer-row"><span>Grilla cartográfica</span><input type="checkbox" id="chkGrid" checked /></label>
+    <label class="layer-row"><span id="lblActiveQuests">Misiones activas (!)</span><input type="checkbox" id="chkActiveQuests" checked /></label>
+    <label class="layer-row"><span id="lblDoneQuests">Misiones listas (?)</span><input type="checkbox" id="chkDoneQuests" checked /></label>
+    <label class="layer-row"><span id="lblParty">Grupo</span><input type="checkbox" id="chkParty" checked /></label>
+    <label class="layer-row"><span id="lblCustomPins">Pines propios</span><input type="checkbox" id="chkCustomPins" checked /></label>
+    <label class="layer-row"><span id="lblTransport">Transporte y vuelos</span><input type="checkbox" id="chkTransport" checked /></label>
+    <label class="layer-row"><span id="lblRepair">Reparar / Vender (yunque)</span><input type="checkbox" id="chkRepair" checked /></label>
+    <label class="layer-row"><span id="lblMailAuction">Correo y Subastas</span><input type="checkbox" id="chkMailAuction" checked /></label>
+    <label class="layer-row"><span id="lblClassTrainers">Instructores de clase</span><input type="checkbox" id="chkClassTrainers" checked /></label>
+    <label class="layer-row"><span id="lblProfTrainers">Instructores de profesión</span><input type="checkbox" id="chkProfTrainers" checked /></label>
+    <label class="layer-row"><span id="lblZoneLinks">Enlaces entre zonas</span><input type="checkbox" id="chkZoneLinks" checked /></label>
+    <label class="layer-row"><span id="lblTrail">Rastro recorrido</span><input type="checkbox" id="chkTrail" /></label>
+    <label class="layer-row"><span id="lblGrid">Grilla cartográfica</span><input type="checkbox" id="chkGrid" checked /></label>
     <div class="layer-actions">
       <button class="layer-mini-btn" id="btnClearTrail">Limpiar rastro</button>
       <button class="layer-mini-btn" id="btnRefreshMaps">Recargar mapa</button>
     </div>
-    <div class="pin-hint">Mantén presionado el mapa (o clic derecho) para dejar una marca propia con distancia a tu personaje.</div>
+    <div id="pinHintText" class="pin-hint">Mantén presionado el mapa (o clic derecho) para dejar una marca propia con distancia a tu personaje.</div>
   </div>
 
   <div class="mobile-dock ui-chrome">
@@ -970,7 +970,7 @@
         <rect x="9" y="3" width="6" height="4" rx="1"></rect>
         <path d="M9 12h6M9 16h4"></path>
       </svg>
-      <span>Misiones</span>
+      <span id="mobileQuestsLbl">Misiones</span>
       <span id="mobileQuestBadge" class="mobile-dock-badge">0</span>
     </button>
     <button id="btnMobileBags" class="mobile-dock-btn" title="Ver espacio y contenido de bolsas">
@@ -978,7 +978,7 @@
         <path d="M6 8h12l1 12H5L6 8z"></path>
         <path d="M9 8V6a3 3 0 0 1 6 0v2"></path>
       </svg>
-      <span>Bolsas</span>
+      <span id="mobileBagsLbl">Bolsas</span>
       <span id="mobileBagBadge" class="mobile-dock-badge">--</span>
     </button>
   </div>
@@ -3098,8 +3098,119 @@
     document.getElementById("btnCloseBags").onclick = () => closeBagsModal();
 
     const aboutModal = document.getElementById("aboutModal");
-    let aboutLang = (navigator.language || "es").toLowerCase().startsWith("es") ? "es" : "en";
+    let aboutLang = (function() {
+      try {
+        const saved = localStorage.getItem("ac_lang");
+        if (saved === "es" || saved === "en") return saved;
+      } catch (_e) {}
+      return (navigator.language || "en").toLowerCase().startsWith("es") ? "es" : "en";
+    })();
+
+    const UI_I18N = {
+      es: {
+        splashInit: "Iniciando mapa en vivo · WoW: Forever",
+        splashConn: "Conectado · Cargando mapa...",
+        closedTitle: "Sesión en vivo cerrada",
+        closedDesc: "Conexión desconectada correctamente. Ya puedes cerrar esta pestaña o ventana.",
+        resumeBtn: "Volver a conectar",
+        connecting: "Conectando al PC...",
+        waitingBridge: "Esperando puente local",
+        badgeConn: "Conectando",
+        bagsTitle: "Bolsas (Solo lectura)",
+        bagsRefresh: "/ac r actualiza",
+        bagSearchPh: "Buscar en tus bolsas...",
+        questsTitle: "Misiones",
+        questSearchPh: "Filtrar misiones o zona...",
+        fAll: "Todas", fZone: "Esta zona", fActive: "Activas", fDone: "Listas", fClass: "Clase", fSeasonal: "Estacional",
+        mobileQuests: "Misiones", mobileBags: "Bolsas",
+        layersTitle: "Capas del mapa",
+        lActive: "Misiones activas (!)", lDone: "Misiones listas (?)", lParty: "Grupo", lCustom: "Pines propios",
+        lTransport: "Transporte y vuelos", lRepair: "Reparar / Vender (yunque)", lMail: "Correo y Subastas",
+        lClassTr: "Instructores de clase", lProfTr: "Instructores de profesión", lLinks: "Enlaces entre zonas",
+        lTrail: "Rastro recorrido", lGrid: "Grilla cartográfica",
+        clearTrail: "Limpiar rastro", refreshMaps: "Recargar mapa",
+        pinHint: "Mantén presionado el mapa (o clic derecho) para dejar una marca propia con distancia a tu personaje.",
+        exitPreview: "Volver al mapa real",
+        reconnText: "Sin conexión al PC", reconnBtn: "Reconectar",
+        exitCinema: "Salir Modo Cine"
+      },
+      en: {
+        splashInit: "Starting live map · WoW: Forever",
+        splashConn: "Connected · Loading map...",
+        closedTitle: "Live session closed",
+        closedDesc: "Disconnected cleanly. You can now close this tab or window.",
+        resumeBtn: "Reconnect",
+        connecting: "Connecting to PC...",
+        waitingBridge: "Waiting for local bridge",
+        badgeConn: "Connecting",
+        bagsTitle: "Bags (Read-only)",
+        bagsRefresh: "/ac r refreshes",
+        bagSearchPh: "Search your bags...",
+        questsTitle: "Quests",
+        questSearchPh: "Filter quests or zone...",
+        fAll: "All", fZone: "This zone", fActive: "Active", fDone: "Ready", fClass: "Class", fSeasonal: "Seasonal",
+        mobileQuests: "Quests", mobileBags: "Bags",
+        layersTitle: "Map layers",
+        lActive: "Active quests (!)", lDone: "Ready quests (?)", lParty: "Party", lCustom: "Custom pins",
+        lTransport: "Transport & flights", lRepair: "Repair / Vendors (anvil)", lMail: "Mail & Auctions",
+        lClassTr: "Class trainers", lProfTr: "Profession trainers", lLinks: "Zone links",
+        lTrail: "Breadcrumb trail", lGrid: "Coordinate grid",
+        clearTrail: "Clear trail", refreshMaps: "Reload map",
+        pinHint: "Long-press (or right-click) the map to drop a custom pin with live distance.",
+        exitPreview: "Back to live map",
+        reconnText: "Disconnected from PC", reconnBtn: "Reconnect",
+        exitCinema: "Exit Cinema Mode"
+      }
+    };
+
+    function applyUiLanguage() {
+      const t = UI_I18N[aboutLang] || UI_I18N.en;
+      const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      const splashEl = document.getElementById("splashOverlay");
+      if (splashEl && !splashEl.classList.contains("fade-out")) setTxt("splashStatus", t.splashInit);
+      setTxt("closedTitle", t.closedTitle);
+      setTxt("closedDesc", t.closedDesc);
+      setTxt("btnResumeSession", t.resumeBtn);
+      if (!latestData) {
+        setTxt("zoneTitle", t.connecting);
+        setTxt("subZoneText", t.waitingBridge);
+        setTxt("liveBadge", t.badgeConn);
+      }
+      setTxt("bagsTitle", t.bagsTitle);
+      setTxt("bagsRefreshHint", t.bagsRefresh);
+      const bs = document.getElementById("bagSearch"); if (bs) bs.placeholder = t.bagSearchPh;
+      setTxt("questsTitleLbl", t.questsTitle);
+      const qs = document.getElementById("questSearch"); if (qs) qs.placeholder = t.questSearchPh;
+      const pillMap = { all: t.fAll, zone: t.fZone, active: t.fActive, done: t.fDone, class: t.fClass, seasonal: t.fSeasonal };
+      document.querySelectorAll("#questFilterPills .filter-pill").forEach((b) => {
+        if (pillMap[b.dataset.filter]) b.textContent = pillMap[b.dataset.filter];
+      });
+      setTxt("mobileQuestsLbl", t.mobileQuests);
+      setTxt("mobileBagsLbl", t.mobileBags);
+      setTxt("layersTitleLbl", t.layersTitle);
+      setTxt("lblActiveQuests", t.lActive);
+      setTxt("lblDoneQuests", t.lDone);
+      setTxt("lblParty", t.lParty);
+      setTxt("lblCustomPins", t.lCustom);
+      setTxt("lblTransport", t.lTransport);
+      setTxt("lblRepair", t.lRepair);
+      setTxt("lblMailAuction", t.lMail);
+      setTxt("lblClassTrainers", t.lClassTr);
+      setTxt("lblProfTrainers", t.lProfTr);
+      setTxt("lblZoneLinks", t.lLinks);
+      setTxt("lblTrail", t.lTrail);
+      setTxt("lblGrid", t.lGrid);
+      setTxt("btnClearTrail", t.clearTrail);
+      setTxt("btnRefreshMaps", t.refreshMaps);
+      setTxt("pinHintText", t.pinHint);
+      setTxt("btnExitPreview", t.exitPreview);
+      setTxt("reconnectText", t.reconnText);
+      setTxt("btnForceReconnect", t.reconnBtn);
+      setTxt("btnCinemaExit", t.exitCinema);
+    }
+
     function renderAboutLang() {
+      applyUiLanguage();
       const btn = document.getElementById("btnAboutLang");
       const desc = document.getElementById("aboutDesc");
       const box = document.getElementById("aboutCmdsBox");
@@ -3138,6 +3249,7 @@
     renderAboutLang();
     document.getElementById("btnAboutLang").onclick = () => {
       aboutLang = aboutLang === "es" ? "en" : "es";
+      try { localStorage.setItem("ac_lang", aboutLang); } catch (_e) {}
       renderAboutLang();
     };
     document.getElementById("btnAbout").onclick = () => aboutModal.classList.add("open");
@@ -3289,7 +3401,7 @@
         wsLastMsgTs = Date.now();
         setDisconnectedUI(false);
         const stEl = document.getElementById("splashStatus");
-        if (stEl) stEl.textContent = "Conectado · Cargando mapa...";
+        if (stEl) stEl.textContent = (UI_I18N[aboutLang] || UI_I18N.en).splashConn;
         wsHeartbeatTimer = setInterval(() => {
           if (intentionalClose || !activeWs || activeWs.readyState !== WebSocket.OPEN) return;
           if (Date.now() - wsLastMsgTs > 14000) {
