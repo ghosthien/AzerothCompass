@@ -2810,8 +2810,9 @@
     function renderState(data) {
       const prevMapId = latestData ? latestData.mapId : null;
       const prevQuestsLen = latestData && Array.isArray(latestData.quests) ? latestData.quests.length : -1;
+      const prevQuestRev = latestData ? latestData.questRev : -1;
       const prevSource = latestData ? latestData.source : null;
-      const questsChanged = (prevMapId !== data.mapId) || (prevQuestsLen !== (data.quests ? data.quests.length : 0)) || (prevSource !== data.source) || data.source !== "pixel";
+      const questsChanged = (prevMapId !== data.mapId) || (prevQuestsLen !== (data.quests ? data.quests.length : 0)) || (prevQuestRev !== data.questRev) || (prevSource !== data.source) || data.source !== "pixel";
       latestData = data;
       const dot = document.getElementById("statusDot");
       const zoneTitle = document.getElementById("zoneTitle");

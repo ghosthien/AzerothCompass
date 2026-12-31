@@ -25,10 +25,12 @@ LOCAL_CONFIG_FILE = BRIDGE_DIR / "config.local.json"
 
 sys.path.insert(0, str(BRIDGE_DIR))
 try:
-    from pixel_reader import PixelBridgeReader, PixelPacket
+    from pixel_reader import PixelBridgeReader, PixelPacket, StreamChunkPacket, StreamAssembler
 except Exception:
     PixelBridgeReader = None
     PixelPacket = None
+    StreamChunkPacket = None
+    StreamAssembler = None
 
 # Nombres conocidos de zonas (se enriquecen dinamicamente con SavedVariables)
 KNOWN_ZONE_NAMES: dict[int, str] = {
@@ -82,6 +84,7 @@ KNOWN_ZONE_NAMES: dict[int, str] = {
 
 CLIENTS = set()
 PIXEL_READER = PixelBridgeReader() if PixelBridgeReader else None
+STREAM_ASSEMBLER = StreamAssembler() if StreamAssembler else None
 LAST_PIXEL_BROADCAST: dict = {
     "mapId": None,
     "x": None,
@@ -105,6 +108,7 @@ LATEST_STATE = {
     "instanceType": "none",
     "inCombat": False,
     "hasQuestUpdate": False,
+    "questRev": 0,
     "x": 0.4820,
     "y": 0.3650,
     "facing": 0.78,
@@ -335,6 +339,173 @@ def _pixel_meaningfully_changed(pkt) -> bool:
     return False
 
 
+DIFF_FROM_SHORT = {
+    "g": "gray",
+    "v": "green",
+    "y": "yellow",
+    "o": "orange",
+    "r": "red",
+}
+
+
+def _parse_coord1000(val: str) -> float | None:
+    val = (val or "").strip()
+    if not val:
+        return None
+    try:
+        return round(max(0, min(1000, int(val))) / 1000.0, 4)
+    except ValueError:
+        return None
+
+
+def _parse_stream_objectives(raw: str) -> list[dict]:
+    if not raw:
+        return []
+    out = []
+    for part in raw.split("\x1f"):
+        if not part:
+            continue
+        finished = part[0] == "1"
+        text = part[1:]
+        if text:
+            out.append({"text": text, "finished": finished})
+    return out
+
+
+def apply_live_delta(payload_text: str):
+    """Aplica un delta de misiones y bolsas recibido en vivo por Pixel Stream v2 sin /reload."""
+    global LATEST_STATE
+    if not payload_text:
+        return
+
+    if LATEST_STATE.get("demo"):
+        LATEST_STATE["demo"] = False
+        LATEST_STATE["quests"] = []
+        LATEST_STATE["party"] = []
+
+    quests = LATEST_STATE.setdefault("quests", [])
+    by_id = {int(q["id"]): q for q in quests if q.get("id") is not None}
+
+    added, updated, deleted = 0, 0, 0
+    bags_changed = False
+
+    for line in payload_text.split("\n"):
+        if not line:
+            continue
+        parts = line.split("\t")
+        kind = parts[0]
+
+        if kind == "Q" and len(parts) >= 12:
+            try:
+                qid = int(parts[1])
+                level = int(parts[2] or 0)
+            except ValueError:
+                continue
+            diff = DIFF_FROM_SHORT.get(parts[3], "yellow")
+            complete = parts[4] == "1"
+            tmap = int(parts[5]) if parts[5].isdigit() else None
+            tx = _parse_coord1000(parts[6])
+            ty = _parse_coord1000(parts[7])
+            title = parts[8]
+            category = parts[9]
+            tzone = parts[10]
+            objs = _parse_stream_objectives(parts[11])
+
+            if tmap and tzone:
+                KNOWN_ZONE_NAMES[tmap] = tzone
+
+            q_obj = {
+                "id": qid,
+                "title": title,
+                "level": level,
+                "difficulty": diff,
+                "category": category,
+                "complete": complete,
+                "x": None,
+                "y": None,
+                "targetMapId": tmap,
+                "targetZone": tzone or (KNOWN_ZONE_NAMES.get(tmap, "") if tmap else ""),
+                "targetX": tx,
+                "targetY": ty,
+                "objectives": objs,
+            }
+            if qid in by_id:
+                by_id[qid].update(q_obj)
+                updated += 1
+            else:
+                quests.append(q_obj)
+                by_id[qid] = q_obj
+                added += 1
+
+        elif kind == "U" and len(parts) >= 7:
+            try:
+                qid = int(parts[1])
+            except ValueError:
+                continue
+            existing = by_id.get(qid)
+            if not existing:
+                continue
+            existing["complete"] = parts[2] == "1"
+            if parts[3].isdigit():
+                existing["targetMapId"] = int(parts[3])
+                if not existing.get("targetZone") and existing["targetMapId"] in KNOWN_ZONE_NAMES:
+                    existing["targetZone"] = KNOWN_ZONE_NAMES[existing["targetMapId"]]
+            tx = _parse_coord1000(parts[4])
+            ty = _parse_coord1000(parts[5])
+            if tx is not None and ty is not None:
+                existing["targetX"] = tx
+                existing["targetY"] = ty
+            existing["objectives"] = _parse_stream_objectives(parts[6])
+            updated += 1
+
+        elif kind == "D" and len(parts) >= 2:
+            try:
+                qid = int(parts[1])
+            except ValueError:
+                continue
+            if qid in by_id:
+                quests[:] = [q for q in quests if int(q.get("id", -1)) != qid]
+                by_id.pop(qid, None)
+                deleted += 1
+
+        elif kind == "B" and len(parts) >= 6:
+            try:
+                free_s = int(parts[1])
+                total_s = int(parts[2])
+                money = int(parts[3])
+                junk_c = int(parts[4])
+                junk_cp = int(parts[5])
+            except ValueError:
+                continue
+            bags = LATEST_STATE.get("bags")
+            if not isinstance(bags, dict):
+                bags = {"items": []}
+            bags["free"] = free_s
+            bags["total"] = total_s
+            bags["money"] = money
+            bags["junkCount"] = junk_c
+            bags["junkCopper"] = junk_cp
+            bags.setdefault("items", [])
+            LATEST_STATE["bags"] = bags
+            bags_changed = True
+
+    if added or updated or deleted or bags_changed:
+        remap_quests_for_map(
+            quests,
+            LATEST_STATE.get("mapId"),
+            bool(LATEST_STATE.get("inInstance")),
+        )
+        LATEST_STATE["hasQuestUpdate"] = False
+        LATEST_STATE["questRev"] = int(LATEST_STATE.get("questRev", 0)) + 1
+        LATEST_STATE["timestamp"] = int(time.time())
+        print(
+            f"[PIXEL-LIVE] Sincronizado sin /reload -> "
+            f"+{added} nueva(s), ~{updated} act., -{deleted} entregada(s)"
+            f"{', bolsas/oro actualizados' if bags_changed else ''}"
+        )
+        asyncio.create_task(broadcast(LATEST_STATE))
+
+
 def apply_pixel_packet(pkt, locked: bool, lock_changed: bool):
     """Fusiona un paquete valido del Pixel Bridge dentro de LATEST_STATE en el event loop."""
     global LATEST_STATE
@@ -344,6 +515,17 @@ def apply_pixel_packet(pkt, locked: bool, lock_changed: bool):
             LATEST_STATE["source"] = "demo" if LATEST_STATE.get("demo") else "savedvars"
             print("[PIXEL] Tira pausada/fuera de vista (Alt-Tab o carga). Volviendo a estado sincronizado.")
             asyncio.create_task(broadcast(LATEST_STATE))
+        return
+
+    if StreamChunkPacket is not None and isinstance(pkt, StreamChunkPacket):
+        if lock_changed and locked:
+            cal = PIXEL_READER.calibration if PIXEL_READER else None
+            cal_txt = f"box=({cal.capture_left},{cal.capture_top},{cal.capture_width}x{cal.capture_height}) pitch={cal.pitch:.2f}px" if cal else ""
+            print(f"[PIXEL] Enlazado en tiempo real! {cal_txt} (stream activo)")
+        if STREAM_ASSEMBLER is not None:
+            assembled = STREAM_ASSEMBLER.feed(pkt)
+            if assembled:
+                apply_live_delta(assembled)
         return
 
     if lock_changed and locked:
@@ -405,18 +587,25 @@ def start_pixel_bridge_thread(loop: asyncio.AbstractEventLoop, hz: float) -> thr
         print("[PIXEL] mss no esta instalado; Pixel Bridge desactivado (usando solo SavedVariables).")
         return stop_event
 
-    interval = 1.0 / max(1.0, min(15.0, float(hz)))
+    base_interval = 1.0 / max(1.0, min(15.0, float(hz)))
+    burst_interval = 0.04  # 25 Hz solo durante rafagas cortas de Pixel Stream v2
 
     def worker():
-        print(f"[PIXEL] Buscando tira de pixeles en esquina superior izquierda ({hz:.0f} Hz, solo lectura)...")
+        print(f"[PIXEL] Buscando tira de pixeles en esquina superior izquierda ({hz:.0f} Hz / 25 Hz burst, solo lectura)...")
+        burst_until = 0.0
         try:
             while not stop_event.is_set():
                 t0 = time.perf_counter()
                 pkt, lock_changed = PIXEL_READER.poll_once()
                 if pkt is not None or lock_changed:
+                    if StreamChunkPacket is not None and isinstance(pkt, StreamChunkPacket):
+                        burst_until = time.perf_counter() + 2.5
+                    elif PixelPacket is not None and isinstance(pkt, PixelPacket) and pkt.has_quest_update:
+                        burst_until = max(burst_until, time.perf_counter() + 1.5)
                     loop.call_soon_threadsafe(apply_pixel_packet, pkt, PIXEL_READER.locked, lock_changed)
+                cur_interval = burst_interval if time.perf_counter() < burst_until else base_interval
                 dt = time.perf_counter() - t0
-                sleep_for = interval - dt
+                sleep_for = cur_interval - dt
                 if sleep_for > 0:
                     stop_event.wait(sleep_for)
         finally:
@@ -486,6 +675,7 @@ async def watch_savedvars(filepath: Path | None, poll_sec: float):
                             parsed.setdefault("inCombat", False)
                             parsed.setdefault("hasQuestUpdate", False)
 
+                        parsed["questRev"] = int(LATEST_STATE.get("questRev", 0)) + 1
                         LATEST_STATE = parsed
                         last_sig = sig
                         print(
@@ -531,6 +721,7 @@ async def state_handler(_request):
 async def pixel_status_handler(_request):
     status = PIXEL_READER.get_status() if PIXEL_READER else {"available": False, "locked": False}
     status["activeSource"] = LATEST_STATE.get("source", "demo")
+    status["streamMessagesDecoded"] = STREAM_ASSEMBLER.messages_decoded if STREAM_ASSEMBLER else 0
     return web.json_response(status)
 
 

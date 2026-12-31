@@ -2,6 +2,9 @@ local ADDON_NAME, NS = ...
 NS = NS or {}
 NS.hasQuestUpdate = false
 local lastSavedQuestSig = nil
+local lastStreamQuests = nil
+local lastStreamBagSig = nil
+local liveDeltaPending = false
 local f = CreateFrame("Frame")
 
 local function SafeNum(v)
@@ -583,7 +586,151 @@ local function BuildPayload(event)
     elseif event == "QUEST_LOG_UPDATE" then
         NS.hasQuestUpdate = (currentQuestSig ~= lastSavedQuestSig)
     end
-    return mapID, zoneName, px, py, #quests
+    return mapID, zoneName, px, py, #quests, quests, bags
+end
+
+local DIFF_SHORT = { gray = "g", green = "v", yellow = "y", orange = "o", red = "r" }
+
+local function CleanField(s)
+    s = SafeStr(s)
+    s = s:gsub("[\t\r\n\031]", " ")
+    return s
+end
+
+local function EncodeCoord1000(v)
+    if type(v) ~= "number" then return "" end
+    local n = math.floor(v * 1000 + 0.5)
+    if n < 0 then n = 0 elseif n > 1000 then n = 1000 end
+    return tostring(n)
+end
+
+local function BuildQuestStreamMeta(q)
+    local objParts = {}
+    for _, o in ipairs(q.objectives or {}) do
+        table.insert(objParts, (o.finished and "1" or "0") .. CleanField(o.text))
+    end
+    local objJoined = table.concat(objParts, "\031")
+    local tm = q.targetMapId and tostring(math.floor(q.targetMapId)) or ""
+    local tx = EncodeCoord1000(q.targetX)
+    local ty = EncodeCoord1000(q.targetY)
+    local comp = q.complete and "1" or "0"
+    local diff = DIFF_SHORT[q.difficulty or ""] or "y"
+    local sig = table.concat({ comp, tm, tx, ty, objJoined }, "|")
+    return {
+        id = q.id,
+        level = q.level or 0,
+        diff = diff,
+        comp = comp,
+        tm = tm,
+        tx = tx,
+        ty = ty,
+        title = CleanField(q.title),
+        cat = CleanField(q.category),
+        tz = CleanField(q.targetZone),
+        objJoined = objJoined,
+        sig = sig,
+    }
+end
+
+local function FlushStreamLines(lines)
+    if not NS.Pixel or not NS.Pixel.QueueStream or not NS.Pixel.IsEnabled() then return end
+    if #lines == 0 then return end
+    local batch = {}
+    local batchLen = 0
+    for _, line in ipairs(lines) do
+        local addLen = #line + (batchLen > 0 and 1 or 0)
+        if batchLen > 0 and (batchLen + addLen) > 900 then
+            NS.Pixel.QueueStream(table.concat(batch, "\n"))
+            batch = { line }
+            batchLen = #line
+        else
+            table.insert(batch, line)
+            batchLen = batchLen + addLen
+        end
+    end
+    if #batch > 0 then
+        NS.Pixel.QueueStream(table.concat(batch, "\n"))
+    end
+end
+
+local function SyncLiveDelta(forceFullQuests)
+    liveDeltaPending = false
+    if not NS.Pixel or not NS.Pixel.QueueStream or not NS.Pixel.IsEnabled() then return end
+
+    local okInst, inInstRaw = pcall(IsInInstance)
+    local inInstance = okInst and SafeBool(inInstRaw) or false
+    local mapID = nil
+    if C_Map and C_Map.GetBestMapForUnit then
+        local okMap, m = pcall(C_Map.GetBestMapForUnit, "player")
+        if okMap then mapID = SafeNum(m) end
+    end
+
+    local quests = CollectQuests(mapID, inInstance)
+    local bags = CollectBags()
+
+    local curMap = {}
+    for _, q in ipairs(quests) do
+        curMap[q.id] = BuildQuestStreamMeta(q)
+    end
+
+    local bagSig = string.format("%d\t%d\t%d\t%d\t%d",
+        bags.free or 0, bags.total or 0, bags.money or 0, bags.junkCount or 0, bags.junkCopper or 0)
+
+    -- Primera inicializacion en sesion: establecemos linea base sin saturar al entrar
+    if lastStreamQuests == nil and not forceFullQuests then
+        lastStreamQuests = curMap
+        lastStreamBagSig = bagSig
+        return
+    end
+    lastStreamQuests = lastStreamQuests or {}
+
+    local lines = {}
+    -- 1) Misiones nuevas o modificadas
+    for qid, meta in pairs(curMap) do
+        local prev = lastStreamQuests[qid]
+        if forceFullQuests or not prev then
+            table.insert(lines, table.concat({
+                "Q", tostring(meta.id), tostring(meta.level), meta.diff, meta.comp,
+                meta.tm, meta.tx, meta.ty, meta.title, meta.cat, meta.tz, meta.objJoined
+            }, "\t"))
+        elseif prev.sig ~= meta.sig then
+            table.insert(lines, table.concat({
+                "U", tostring(meta.id), meta.comp, meta.tm, meta.tx, meta.ty, meta.objJoined
+            }, "\t"))
+        end
+    end
+
+    -- 2) Misiones entregadas o abandonadas
+    for qid, _ in pairs(lastStreamQuests) do
+        if not curMap[qid] then
+            table.insert(lines, "D\t" .. tostring(qid))
+        end
+    end
+
+    -- 3) Resumen en vivo de bolsas y oro
+    if forceFullQuests or bagSig ~= lastStreamBagSig then
+        table.insert(lines, "B\t" .. bagSig)
+    end
+
+    lastStreamQuests = curMap
+    lastStreamBagSig = bagSig
+
+    if #lines > 0 then
+        FlushStreamLines(lines)
+        NS.hasQuestUpdate = false
+    end
+end
+
+local function ScheduleLiveDelta()
+    if liveDeltaPending then return end
+    liveDeltaPending = true
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0.75, function()
+            pcall(SyncLiveDelta, false)
+        end)
+    else
+        pcall(SyncLiveDelta, false)
+    end
 end
 
 local function PrintDebugInfo()
@@ -1109,8 +1256,12 @@ f:RegisterEvent("PLAYER_LOGIN")
 f:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 f:RegisterEvent("ZONE_CHANGED")
 f:RegisterEvent("QUEST_LOG_UPDATE")
+pcall(f.RegisterEvent, f, "QUEST_ACCEPTED")
+pcall(f.RegisterEvent, f, "QUEST_REMOVED")
+pcall(f.RegisterEvent, f, "QUEST_TURNED_IN")
 f:RegisterEvent("GROUP_ROSTER_UPDATE")
 f:RegisterEvent("BAG_UPDATE_DELAYED")
+pcall(f.RegisterEvent, f, "PLAYER_MONEY")
 f:RegisterEvent("MERCHANT_SHOW")
 f:RegisterEvent("PLAYER_LOGOUT")
 
@@ -1124,6 +1275,9 @@ f:SetScript("OnEvent", function(_, event)
     end
     if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
         pcall(CreateMinimapButton)
+        if lastStreamQuests == nil then
+            pcall(SyncLiveDelta, false)
+        end
         if not welcomeChecked then
             welcomeChecked = true
             AzerothCompassDB = AzerothCompassDB or {}
@@ -1139,6 +1293,9 @@ f:SetScript("OnEvent", function(_, event)
                 end
             end
         end
+    elseif event == "QUEST_LOG_UPDATE" or event == "QUEST_ACCEPTED" or event == "QUEST_REMOVED"
+        or event == "QUEST_TURNED_IN" or event == "BAG_UPDATE_DELAYED" or event == "PLAYER_MONEY" then
+        ScheduleLiveDelta()
     end
 end)
 
@@ -1151,7 +1308,8 @@ SlashCmdList["AZEROTHCOMPASS"] = function(msg)
         print("  |cfff3d796/ac|r                   - Muestra tu zona, mapID, coordenadas y misiones.")
         print("  |cfff3d796/ac connect|r           - Abre la guia de conexion, URL de QR y selector de puerto.")
         print("  |cfff3d796/ac minimap|r           - Muestra u oculta el boton del minimapa.")
-        print("  |cfff3d796/ac r|r                 - Guarda misiones/bolsas y recarga la interfaz.")
+        print("  |cfff3d796/ac sync|r              - Envia todas tus misiones en vivo sin hacer /reload.")
+        print("  |cfff3d796/ac r|r                 - Guarda misiones/bolsas completas y recarga la interfaz.")
         print("  |cfff3d796/ac junk on|off|r       - Activa o desactiva venta automatica de objetos grises.")
         print("  |cfff3d796/ac pixel on|off|r      - Activa u oculta la tira en tiempo real (Pixel Bridge).")
         print("  |cfff3d796/ac pixel calibrate|r   - Muestra la tira con marcador durante 6 s.")
@@ -1162,6 +1320,12 @@ SlashCmdList["AZEROTHCOMPASS"] = function(msg)
 
     if msg == "connect" or msg == "qr" or msg == "guia" or msg == "guide" or msg == "setup" then
         pcall(ShowConnectModal, false)
+        return
+    end
+
+    if msg == "sync" then
+        pcall(SyncLiveDelta, true)
+        print("|cffc8a45d[AzerothCompass]|r Enviando misiones y bolsas en vivo por Pixel Stream (sin /reload)...")
         return
     end
 

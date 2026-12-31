@@ -1,20 +1,24 @@
 local ADDON_NAME, NS = ...
 
 -- =========================================================================
--- PixelEncoder.lua - Etapa 2 (Pixel Bridge de solo lectura para WoW Forever)
+-- PixelEncoder.lua - Etapa 2+ (Pixel Bridge dual de solo lectura: Pose + Stream)
 -- =========================================================================
--- Estructura del paquete binario (10 bytes = 80 bits -> 27 celdas de 3 bits):
---   Celdas 1..3  : Sync Header fijo -> Magenta(1,0,1), Cian(0,1,1), Amarillo(1,1,0)
---                  Permite auto-localizar la tira y calibrar umbrales RGB por frame
---                  (inmune a Windows HDR, gamma y escalado DPI).
---   Byte 0       : (Version << 4) | Flags
---                  Version = 1
---                  Flags: bit0=inInstance, bit1=inCombat, bit2=hasValidCoords, bit3=hasQuestUpdate
+-- Protocolo v1 (Pose en vivo, 10 bytes = 80 bits -> 27 celdas de 3 bits):
+--   Celdas 1..3  : Sync Header fijo -> Magenta, Cian, Amarillo (inmune a HDR/DPI)
+--   Byte 0       : (1 << 4) | Flags (inInstance, inCombat, hasValidCoords, hasQuestUpdate)
 --   Bytes 1..2   : uiMapID (uint16 big-endian)
---   Bytes 3..4   : X normalizada 0..65535 (uint16 big-endian)
---   Bytes 5..6   : Y normalizada 0..65535 (uint16 big-endian)
---   Bytes 7..8   : Facing en [0, 2*pi) mapeado a 0..65535 (uint16 big-endian)
---   Byte 9       : CRC-8 (polinomio 0x07, init 0x00) sobre bytes 0..8
+--   Bytes 3..4   : X normalizada 0..65535
+--   Bytes 5..6   : Y normalizada 0..65535
+--   Bytes 7..8   : Facing en [0, 2*pi) mapeado a 0..65535
+--   Byte 9       : CRC-8 (polinomio 0x07) sobre bytes 0..8
+--
+-- Protocolo v2 (Stream delta en vivo de misiones y bolsas sin /reload, 10 bytes):
+--   Byte 0       : (2 << 4) | (streamId & 0x0F)
+--   Byte 1       : chunkIdx (0..254)
+--   Byte 2       : totalChunks (1..255)
+--   Bytes 3..8   : 6 bytes de payload ([lenHi, lenLo, payloadCRC8, utf8...])
+--   Byte 9       : CRC-8 (polinomio 0x07) sobre bytes 0..8
+--
 -- Total: 30 celdas (3 sync + 27 datos). Minimo fisico: 2x1 px sin borde = 60x1 px
 -- con luminancia atenuada (0.55 sRGB = ~27 % brillo percibido, 100 % inmune a HDR).
 
@@ -22,7 +26,10 @@ local SYNC_CELLS = 3
 local DATA_CELLS = 27
 local TOTAL_CELLS = SYNC_CELLS + DATA_CELLS
 local PROTOCOL_VERSION = 1
-local UPDATE_INTERVAL = 0.20 -- 5 Hz
+local STREAM_VERSION = 2
+local UPDATE_INTERVAL = 0.20 -- 5 Hz en reposo
+local STREAM_INTERVAL = 0.12 -- ~8.3 Hz solo durante rafagas cortas de delta
+local STREAM_REPEATS = 2     -- 2 pasadas por mensaje para 99.9% recepcion sin ACK
 local HEARTBEAT_INTERVAL = 1.00
 local TWO_PI = math.pi * 2
 
@@ -78,6 +85,12 @@ local lastMapID = -1
 local lastQX = -1
 local lastQY = -1
 local lastQFace = -1
+
+-- Cola de stream v2 (misiones y bolsas en tiempo real sin /reload)
+local streamQueue = {}
+local activeStream = nil
+local nextStreamId = 0
+local streamTickCounter = 0
 
 local function SafeNum(v)
     if type(v) ~= "number" then return nil end
@@ -253,6 +266,88 @@ local function EncodeAndRender(force)
     return true
 end
 
+local function RenderBytesBuf()
+    for c = 0, DATA_CELLS - 1 do
+        local baseBit = c * 3
+        local r = GetBit(bytesBuf, baseBit) * SIGNAL_HIGH
+        local g = GetBit(bytesBuf, baseBit + 1) * SIGNAL_HIGH
+        local b = GetBit(bytesBuf, baseBit + 2) * SIGNAL_HIGH
+        cells[SYNC_CELLS + 1 + c]:SetColorTexture(r, g, b, 1)
+    end
+end
+
+local function QueueStream(payloadStr)
+    if type(payloadStr) ~= "string" or #payloadStr == 0 then return false end
+    local len = #payloadStr
+    if len > 1400 then return false end
+
+    local rawBytes = {}
+    for i = 1, len do
+        rawBytes[i] = string.byte(payloadStr, i)
+    end
+    local msgCrc = ComputeCRC8(rawBytes, len)
+
+    local framed = {}
+    framed[1] = math.floor(len / 256)
+    framed[2] = len % 256
+    framed[3] = msgCrc
+    for i = 1, len do
+        framed[3 + i] = rawBytes[i]
+    end
+
+    local totalLen = len + 3
+    local totalChunks = math.ceil(totalLen / 6)
+    if totalChunks < 1 or totalChunks > 255 then return false end
+
+    nextStreamId = (nextStreamId + 1) % 16
+    local msgObj = {
+        id = nextStreamId,
+        data = framed,
+        totalLen = totalLen,
+        totalChunks = totalChunks,
+        chunkIdx = 0,
+        pass = 1,
+    }
+
+    -- Evitar acumular cola vieja si hay demasiados cambios rapidos
+    if #streamQueue >= 6 then
+        table.remove(streamQueue, 1)
+    end
+    table.insert(streamQueue, msgObj)
+    return true
+end
+
+local function RenderNextStreamChunk()
+    if not activeStream then
+        if #streamQueue == 0 then return false end
+        activeStream = table.remove(streamQueue, 1)
+        streamTickCounter = 0
+    end
+
+    local st = activeStream
+    local cIdx = st.chunkIdx
+    local baseOff = cIdx * 6
+
+    bytesBuf[1] = bit.bor(bit.lshift(STREAM_VERSION, 4), bit.band(st.id, 0x0F))
+    bytesBuf[2] = cIdx
+    bytesBuf[3] = st.totalChunks
+    for j = 1, 6 do
+        bytesBuf[3 + j] = st.data[baseOff + j] or 0
+    end
+    bytesBuf[10] = ComputeCRC8(bytesBuf, 9)
+    RenderBytesBuf()
+
+    st.chunkIdx = cIdx + 1
+    if st.chunkIdx >= st.totalChunks then
+        st.chunkIdx = 0
+        st.pass = st.pass + 1
+        if st.pass > STREAM_REPEATS then
+            activeStream = nil
+        end
+    end
+    return true
+end
+
 local function OnUpdate(_self, elapsed)
     if not enabled then return end
 
@@ -266,13 +361,28 @@ local function OnUpdate(_self, elapsed)
     elapsedAccum = elapsedAccum + elapsed
     heartbeatAccum = heartbeatAccum + elapsed
 
-    if elapsedAccum >= UPDATE_INTERVAL then
+    local hasStream = (activeStream ~= nil) or (#streamQueue > 0)
+    local step = hasStream and STREAM_INTERVAL or UPDATE_INTERVAL
+
+    if elapsedAccum >= step then
         elapsedAccum = 0
-        local force = heartbeatAccum >= HEARTBEAT_INTERVAL
-        if force then
-            heartbeatAccum = 0
+        if hasStream then
+            streamTickCounter = streamTickCounter + 1
+            -- Intercalar 1 frame de Pose cada 3 ticks para mantener movimiento fluido
+            if (streamTickCounter % 3) == 0 then
+                EncodeAndRender(true)
+            else
+                if not RenderNextStreamChunk() then
+                    EncodeAndRender(true)
+                end
+            end
+        else
+            local force = heartbeatAccum >= HEARTBEAT_INTERVAL
+            if force then
+                heartbeatAccum = 0
+            end
+            EncodeAndRender(force)
         end
-        EncodeAndRender(force)
     end
 end
 
@@ -364,8 +474,12 @@ NS.Pixel = {
     SetEnabled = SetEnabled,
     SetCellSize = SetCellSize,
     Calibrate = TriggerCalibrate,
+    QueueStream = QueueStream,
+    IsStreaming = function() return (activeStream ~= nil) or (#streamQueue > 0) end,
     ForceUpdate = function()
-        if enabled then EncodeAndRender(true) end
+        if enabled and not activeStream and #streamQueue == 0 then
+            EncodeAndRender(true)
+        end
     end,
     IsEnabled = function() return enabled end,
 }

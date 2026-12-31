@@ -47,9 +47,13 @@ La primera vez el script crea `.venv`, instala las dependencias automáticamente
 *(Alias disponibles: `/ac` o `/atm`)*
 - `/ac connect` — Abre la guía de conexión en el juego, enlace de descarga, URL del QR y selector de puerto.
 - `/ac` — Muestra tu zona, `mapID`, coordenadas, misiones y estado de tiempo real.
-- `/ac r` — Guarda misiones/bolsas y recarga la interfaz.
+- `/ac sync` — Envía en vivo todas tus misiones y bolsas por Pixel Stream sin hacer `/reload`.
+- `/ac r` — Guarda misiones y lista completa de objetos de bolsas y recarga la interfaz.
+- `/ac minimap` — Muestra u oculta el botón del fantasma alrededor del minimapa.
 - `/ac junk on|off` — Activa o desactiva la venta automática de objetos grises al hablar con mercaderes (mantén `Shift` para omitir).
 - `/ac pixel on|off|calibrate|size 2|3|4|6` — Controla, oculta o ajusta la micro-línea de tiempo real (`60×1 px` por defecto).
+
+> **Sincronización en vivo sin `/reload`:** al aceptar, avanzar, completar o entregar misiones —así como al cambiar tu espacio de bolsas u oro—, el addon transmite los cambios automáticamente por la misma micro-línea de `60×1 px` (Pixel Stream v2) en ~1–2 segundos, sin necesidad de recargar la interfaz. Usa `/ac r` (o clic derecho en el botón del minimapa) solo si deseas refrescar la lista detallada de cada objeto dentro de tus bolsas.
 
 ---
 

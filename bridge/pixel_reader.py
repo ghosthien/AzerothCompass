@@ -23,6 +23,7 @@ except ImportError:
     mss = None
 
 PROTOCOL_VERSION = 1
+STREAM_VERSION = 2
 SYNC_CELLS = 3
 DATA_CELLS = 27
 TOTAL_CELLS = SYNC_CELLS + DATA_CELLS
@@ -46,6 +47,85 @@ class PixelPacket:
     y: Optional[float]
     facing: Optional[float]
     crc: int
+
+
+@dataclass
+class StreamChunkPacket:
+    version: int
+    stream_id: int
+    chunk_idx: int
+    total_chunks: int
+    data: bytes
+    crc: int
+
+
+class StreamAssembler:
+    """Reensambla mensajes delta UTF-8 (Version=2) con verificacion CRC-8 global y deduplicacion."""
+
+    def __init__(self, dedup_ttl_sec: float = 20.0):
+        self.dedup_ttl_sec = dedup_ttl_sec
+        self.active_stream_id: Optional[int] = None
+        self.active_total: int = 0
+        self.chunks: dict[int, bytes] = {}
+        self._completed: dict[tuple[int, int], float] = {}
+        self.messages_decoded: int = 0
+
+    def feed(self, pkt: StreamChunkPacket) -> Optional[str]:
+        if pkt.total_chunks < 1 or pkt.total_chunks > 255:
+            return None
+        if pkt.chunk_idx < 0 or pkt.chunk_idx >= pkt.total_chunks:
+            return None
+
+        if self.active_stream_id != pkt.stream_id or self.active_total != pkt.total_chunks:
+            self.active_stream_id = pkt.stream_id
+            self.active_total = pkt.total_chunks
+            self.chunks = {}
+
+        self.chunks[pkt.chunk_idx] = pkt.data
+        if len(self.chunks) < self.active_total:
+            return None
+
+        raw_all = b"".join(self.chunks[i] for i in range(self.active_total))
+        if len(raw_all) < 3:
+            self.chunks = {}
+            return None
+
+        msg_len = (raw_all[0] << 8) | raw_all[1]
+        msg_crc = raw_all[2]
+        if msg_len == 0 or (3 + msg_len) > len(raw_all):
+            self.chunks = {}
+            return None
+
+        payload = raw_all[3:3 + msg_len]
+        if crc8(payload) != msg_crc:
+            # Descartar silenciosamente y esperar la segunda pasada
+            self.chunks = {}
+            return None
+
+        now = time.time()
+        # Limpiar historial expirado
+        self._completed = {k: ts for k, ts in self._completed.items() if (now - ts) < self.dedup_ttl_sec}
+        key = (pkt.stream_id, msg_crc)
+        self.chunks = {}
+        if key in self._completed:
+            return None
+
+        self._completed[key] = now
+        self.messages_decoded += 1
+        return payload.decode("utf-8", errors="replace")
+
+
+def encode_stream_chunks(payload_str: str, stream_id: int = 1) -> list[bytes]:
+    """Codificador de referencia para Version=2 (identico a PixelEncoder.lua) usado en pruebas."""
+    raw = payload_str.encode("utf-8")
+    framed = bytes([(len(raw) >> 8) & 0xFF, len(raw) & 0xFF, crc8(raw)]) + raw
+    total_chunks = (len(framed) + 5) // 6
+    frames = []
+    for idx in range(total_chunks):
+        chunk = framed[idx * 6:(idx + 1) * 6].ljust(6, b"\x00")
+        body = bytes([((STREAM_VERSION & 0x0F) << 4) | (stream_id & 0x0F), idx, total_chunks]) + chunk
+        frames.append(body + bytes([crc8(body)]))
+    return frames
 
 
 @dataclass
@@ -114,13 +194,28 @@ def encode_packet(
     return body + bytes([crc8(body)])
 
 
-def decode_packet(raw: bytes) -> Optional[PixelPacket]:
+def decode_packet(raw: bytes) -> Optional[PixelPacket | StreamChunkPacket]:
     if len(raw) != 10:
         return None
     if crc8(raw[:9]) != raw[9]:
         return None
 
     version = (raw[0] >> 4) & 0x0F
+    if version == STREAM_VERSION:
+        stream_id = raw[0] & 0x0F
+        chunk_idx = raw[1]
+        total_chunks = raw[2]
+        if total_chunks < 1 or chunk_idx >= total_chunks:
+            return None
+        return StreamChunkPacket(
+            version=version,
+            stream_id=stream_id,
+            chunk_idx=chunk_idx,
+            total_chunks=total_chunks,
+            data=raw[3:9],
+            crc=raw[9],
+        )
+
     if version != PROTOCOL_VERSION:
         return None
 
@@ -438,7 +533,8 @@ class PixelBridgeReader:
                 self.consecutive_misses = 0
                 self.valid_frames += 1
                 self.last_valid_ts = time.time()
-                self.last_packet = pkt
+                if isinstance(pkt, PixelPacket):
+                    self.last_packet = pkt
                 return pkt
 
         return None
@@ -491,7 +587,8 @@ class PixelBridgeReader:
             self.consecutive_misses = 0
             self.valid_frames += 1
             self.last_valid_ts = time.time()
-            self.last_packet = pkt
+            if isinstance(pkt, PixelPacket):
+                self.last_packet = pkt
             return pkt, (self.locked != prev_locked)
 
         self.consecutive_misses += 1
