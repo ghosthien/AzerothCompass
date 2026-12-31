@@ -447,9 +447,13 @@ def apply_live_delta(payload_text: str):
                 continue
             existing["complete"] = parts[2] == "1"
             if parts[3].isdigit():
-                existing["targetMapId"] = int(parts[3])
-                if not existing.get("targetZone") and existing["targetMapId"] in KNOWN_ZONE_NAMES:
-                    existing["targetZone"] = KNOWN_ZONE_NAMES[existing["targetMapId"]]
+                new_tmap = int(parts[3])
+                if existing.get("targetMapId") != new_tmap:
+                    existing["targetMapId"] = new_tmap
+                    if new_tmap in KNOWN_ZONE_NAMES:
+                        existing["targetZone"] = KNOWN_ZONE_NAMES[new_tmap]
+                elif not existing.get("targetZone") and new_tmap in KNOWN_ZONE_NAMES:
+                    existing["targetZone"] = KNOWN_ZONE_NAMES[new_tmap]
             tx = _parse_coord1000(parts[4])
             ty = _parse_coord1000(parts[5])
             if tx is not None and ty is not None:

@@ -113,6 +113,94 @@ local function GetMapNameCached(mapID, nameCache)
     return name
 end
 
+local cachedWorldZoneIDs = nil
+
+local function GetWorldZoneIDs()
+    if cachedWorldZoneIDs then return cachedWorldZoneIDs end
+    local ids = {}
+    local seen = {}
+    local function addZone(id)
+        local sid = SafeNum(id)
+        if sid and sid > 0 then
+            sid = math.floor(sid)
+            if not seen[sid] then
+                seen[sid] = true
+                table.insert(ids, sid)
+            end
+        end
+    end
+
+    -- Recorrer zonas y ciudades de Kalimdor (1414), Reinos del Este (1415) y Azeroth (947)
+    if C_Map and C_Map.GetMapChildrenInfo then
+        for _, rootID in ipairs({ 1414, 1415, 947 }) do
+            local okCh, children = pcall(C_Map.GetMapChildrenInfo, rootID, nil, true)
+            if okCh and type(children) == "table" then
+                for _, ch in ipairs(children) do
+                    if type(ch) == "table" then
+                        local mtype = SafeNum(ch.mapType)
+                        -- mapType 3=Zone, 4=Dungeon/City, 5=Micro (evitar World/Continent)
+                        if not mtype or mtype >= 3 then
+                            addZone(ch.mapID)
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    -- Respaldo de zonas clasicas y capitales
+    for z = 1411, 1458 do
+        if z ~= 1414 and z ~= 1415 then
+            addZone(z)
+        end
+    end
+
+    cachedWorldZoneIDs = ids
+    return ids
+end
+
+local function IsInteriorPin(x, y)
+    return x and y and x >= 0.04 and x <= 0.96 and y >= 0.04 and y <= 0.96
+end
+
+local function FindQuestPinAcrossZones(qid, preferredZoneName, currentMapID, mapPinsCache, mapNamesCache)
+    local zoneIds = GetWorldZoneIDs()
+    local prefLower = (preferredZoneName or ""):lower()
+    local bestEdgeMap, bestEdgePin = nil, nil
+
+    -- 1) Probar primero si alguna zona coincide por nombre con la categoria de la mision
+    if prefLower ~= "" then
+        for _, zid in ipairs(zoneIds) do
+            local zname = GetMapNameCached(zid, mapNamesCache):lower()
+            if zname == prefLower then
+                local pins = IndexQuestsOnMap(zid, mapPinsCache)
+                local p = pins[qid]
+                if p then
+                    return zid, p.x, p.y
+                end
+            end
+        end
+    end
+
+    -- 2) Buscar en todas las zonas del mundo (prefiriendo pines interiores sobre bordes de zona vecina)
+    for _, zid in ipairs(zoneIds) do
+        local pins = IndexQuestsOnMap(zid, mapPinsCache)
+        local p = pins[qid]
+        if p then
+            if IsInteriorPin(p.x, p.y) then
+                return zid, p.x, p.y
+            elseif not bestEdgePin or (currentMapID and zid == currentMapID) then
+                bestEdgeMap, bestEdgePin = zid, p
+            end
+        end
+    end
+
+    if bestEdgeMap and bestEdgePin then
+        return bestEdgeMap, bestEdgePin.x, bestEdgePin.y
+    end
+    return nil, nil, nil
+end
+
 local function CollectQuests(currentMapID, inInstance)
     local quests = {}
     if not C_QuestLog or not C_QuestLog.GetNumQuestLogEntries then
@@ -203,6 +291,19 @@ local function CollectQuests(currentMapID, inInstance)
                             local tpin = targetPins[qid]
                             if tpin then
                                 targetX, targetY = tpin.x, tpin.y
+                            end
+                        end
+
+                        -- 3.5) Respaldo multi-zona: si la mision (ej. entrega de WoW Forever en otra zona
+                        --      como Tesoros rocosos en Sierra Espolon) no tiene pin en targetMapId,
+                        --      buscamos su pin nativo en las demas zonas del continente/mundo.
+                        if not (targetX and targetY) then
+                            local foundMap, foundX, foundY = FindQuestPinAcrossZones(
+                                qid, currentHeader, currentMapID, mapPinsCache, mapNamesCache
+                            )
+                            if foundMap and foundX and foundY then
+                                targetMapId = foundMap
+                                targetX, targetY = foundX, foundY
                             end
                         end
 
