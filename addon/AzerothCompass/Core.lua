@@ -944,6 +944,64 @@ local connectModal = nil
 local minimapBtn = nil
 local welcomeChecked = false
 
+local MODAL_STRINGS = {
+    es = {
+        sub = "Mapa interactivo para |cff5ec2ffiPad, celular y 2do monitor|r (100 % solo lectura)",
+        steps =
+            "|cfff3d7961.|r Instala |cffffffffPython 3.10+|r (en Windows marca 'Add Python to PATH') y descarga el puente en GitHub. Descomprimelo en cualquier carpeta (ej. |cffffffffC:\\AzerothCompass\\|r; no va en AddOns).\n" ..
+            "|cfff3d7962.|r Ejecuta |cffffffffiniciar_windows.bat|r dentro de esa carpeta (o |cffffffffiniciar_mac_linux.sh|r). Abrira automaticamente el |cff5ec2ffcodigo QR|r en tu navegador.\n" ..
+            "|cfff3d7963.|r Posicion, misiones y bolsas se actualizan en vivo (sin /reload) via una micro-linea discreta de |cffffffff60x1 px|r (ocultable con |cfff3d796/ac pixel off|r).",
+        ghLbl = "Descargar puente local en GitHub (clic + Ctrl+C para copiar):",
+        portLbl = "Puerto local (si 8080 esta ocupado, el puente elige uno libre):",
+        urlLbl = "URL del Codigo QR (si no se abre automaticamente en tu PC):",
+        cmdLbl = "Archivo / comando para iniciar el puente dentro de su carpeta:",
+        calBtn = "Calibrar Pixel",
+        okBtn = "Entendido",
+        langBtn = "EN",
+        footer = "Desarrollado por Ghost · © 2026 · ghost.swengineer@proton.me · /ac connect",
+        ttQr = "QR local: ",
+        ttPixel = "Tiempo real (Pixel): ",
+        ttLeft = "|cfff3d796Clic izquierdo:|r Abrir guia de conexion y QR",
+        ttRight = "|cfff3d796Clic derecho:|r Sincronizar misiones/bolsas (/ac r)",
+        ttShift = "|cfff3d796Shift + Clic derecho:|r Activar/ocultar linea Pixel",
+        ttDrag = "|cff9eb0c7Arrastra para mover alrededor del minimapa|r",
+    },
+    en = {
+        sub = "Live companion map for |cff5ec2ffiPad, mobile & 2nd monitor|r (100% read-only)",
+        steps =
+            "|cfff3d7961.|r Install |cffffffffPython 3.10+|r (on Windows check 'Add Python to PATH') and download the bridge from GitHub. Extract it anywhere (e.g. |cffffffffC:\\AzerothCompass\\|r; not inside AddOns).\n" ..
+            "|cfff3d7962.|r Double-click |cffffffffiniciar_windows.bat|r inside that folder (or run |cffffffffiniciar_mac_linux.sh|r). It automatically opens the |cff5ec2ffQR code|r in your browser.\n" ..
+            "|cfff3d7963.|r Position, quests & bags sync live (no /reload needed) via a tiny |cffffffff60x1 px|r strip at top-left (hide anytime with |cfff3d796/ac pixel off|r).",
+        ghLbl = "Download local companion bridge on GitHub (click + Ctrl+C):",
+        portLbl = "Local port (if 8080 is busy, the bridge picks a free port):",
+        urlLbl = "QR Code URL (if it does not open automatically on your PC):",
+        cmdLbl = "Launcher file / command inside the extracted bridge folder:",
+        calBtn = "Calibrate Pixel",
+        okBtn = "Got it",
+        langBtn = "ES",
+        footer = "Developed by Ghost · © 2026 · ghost.swengineer@proton.me · /ac connect",
+        ttQr = "Local QR: ",
+        ttPixel = "Real-time (Pixel): ",
+        ttLeft = "|cfff3d796Left-click:|r Open setup guide & QR link",
+        ttRight = "|cfff3d796Right-click:|r Sync quests/bags & reload (/ac r)",
+        ttShift = "|cfff3d796Shift + Right-click:|r Toggle live Pixel strip",
+        ttDrag = "|cff9eb0c7Drag to move around the minimap|r",
+    },
+}
+
+local function GetModalLang()
+    AzerothCompassDB = AzerothCompassDB or {}
+    if AzerothCompassDB.lang == "es" or AzerothCompassDB.lang == "en" then
+        return AzerothCompassDB.lang
+    end
+    local okLoc, loc = pcall(GetLocale)
+    loc = okLoc and SafeStr(loc) or ""
+    if loc == "esES" or loc == "esMX" then
+        return "es"
+    end
+    return "en"
+end
+
 local function GetConfiguredPort()
     AzerothCompassDB = AzerothCompassDB or {}
     local p = SafeNum(AzerothCompassDB.preferredPort)
@@ -985,6 +1043,7 @@ local function ShowConnectModal(toggle)
             connectModal:Hide()
             return
         end
+        if connectModal.applyLang then connectModal.applyLang(GetModalLang()) end
         local port = GetConfiguredPort()
         if connectModal.portBox then connectModal.portBox:SetText(tostring(port)) end
         if connectModal.urlBox then connectModal.urlBox:SetText("http://localhost:" .. port .. "/qr") end
@@ -996,7 +1055,7 @@ local function ShowConnectModal(toggle)
     end
 
     local m = CreateFrame("Frame", "AzerothCompassConnectModal", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    m:SetSize(468, 470)
+    m:SetSize(478, 480)
     m:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
     m:SetFrameStrata("DIALOG")
     m:SetMovable(true)
@@ -1027,6 +1086,10 @@ local function ShowConnectModal(toggle)
     local closeBtn = CreateFrame("Button", "AzerothCompassModalCloseBtn", m, "UIPanelCloseButton")
     closeBtn:SetPoint("TOPRIGHT", m, "TOPRIGHT", -5, -5)
 
+    local langBtn = CreateFrame("Button", "AzerothCompassModalLangBtn", m, "UIPanelButtonTemplate")
+    langBtn:SetSize(42, 22)
+    langBtn:SetPoint("RIGHT", closeBtn, "LEFT", -4, 0)
+
     local logo = m:CreateTexture(nil, "ARTWORK")
     logo:SetSize(36, 36)
     logo:SetPoint("TOPLEFT", m, "TOPLEFT", 20, -16)
@@ -1038,32 +1101,24 @@ local function ShowConnectModal(toggle)
 
     local sub = m:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
-    sub:SetText("Mapa interactivo para |cff5ec2ffiPad, celular y 2do monitor|r (100 % solo lectura)")
 
     local steps = m:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     steps:SetPoint("TOPLEFT", m, "TOPLEFT", 22, -68)
-    steps:SetWidth(424)
+    steps:SetWidth(434)
     steps:SetJustifyH("LEFT")
     steps:SetSpacing(4)
-    steps:SetText(
-        "|cfff3d7961.|r Instala |cffffffffPython 3.10+|r (en Windows marca 'Add Python to PATH') y descarga el puente gratuito desde GitHub (link abajo).\n" ..
-        "|cfff3d7962.|r Haz doble clic en |cffffffffiniciar_windows.bat|r (o |cffffffffiniciar_mac_linux.sh|r). El puente abrira automaticamente el |cff5ec2ffcodigo QR|r en tu navegador para escanearlo desde tu iPad/celular.\n" ..
-        "|cfff3d7963.|r Tu posicion se mueve en vivo mediante una micro-linea ultra-discreta de |cffffffff60x1 px|r en la esquina superior izquierda (ocultable con |cfff3d796/ac pixel off|r). Usa |cfff3d796/ac r|r o clic derecho en el boton del minimapa para refrescar misiones y bolsas."
-    )
 
     -- URL oficial del Companion Bridge en GitHub
     local ghLbl = m:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    ghLbl:SetPoint("TOPLEFT", m, "TOPLEFT", 22, -214)
-    ghLbl:SetText("Descargar puente local en GitHub (clic + Ctrl+C para copiar):")
+    ghLbl:SetPoint("TOPLEFT", m, "TOPLEFT", 22, -218)
 
-    local ghBox = CreateCleanEditBox("AzerothCompassModalGitHubBox", m, 422, 24, false)
+    local ghBox = CreateCleanEditBox("AzerothCompassModalGitHubBox", m, 432, 24, false)
     ghBox:SetPoint("TOPLEFT", ghLbl, "BOTTOMLEFT", 0, -4)
     ghBox:SetText("https://github.com/ghosthien/AzerothCompass")
 
     -- Selector de puerto configurable
     local portLbl = m:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     portLbl:SetPoint("TOPLEFT", ghBox, "BOTTOMLEFT", 0, -10)
-    portLbl:SetText("Puerto local (si 8080 esta ocupado, el puente busca uno libre):")
 
     local portBox = CreateCleanEditBox("AzerothCompassModalPortBox", m, 74, 24, true)
     portBox:SetPoint("TOPLEFT", portLbl, "BOTTOMLEFT", 0, -5)
@@ -1071,16 +1126,14 @@ local function ShowConnectModal(toggle)
 
     local urlLbl = m:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     urlLbl:SetPoint("TOPLEFT", portBox, "BOTTOMLEFT", 0, -10)
-    urlLbl:SetText("URL del Codigo QR (si no se abre automaticamente en tu PC):")
 
-    local urlBox = CreateCleanEditBox("AzerothCompassModalUrlBox", m, 422, 24, false)
+    local urlBox = CreateCleanEditBox("AzerothCompassModalUrlBox", m, 432, 24, false)
     urlBox:SetPoint("TOPLEFT", urlLbl, "BOTTOMLEFT", 0, -4)
 
     local cmdLbl = m:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     cmdLbl:SetPoint("TOPLEFT", urlBox, "BOTTOMLEFT", 0, -10)
-    cmdLbl:SetText("Archivo / comando para iniciar el puente en tu PC:")
 
-    local cmdBox = CreateCleanEditBox("AzerothCompassModalCmdBox", m, 422, 24, false)
+    local cmdBox = CreateCleanEditBox("AzerothCompassModalCmdBox", m, 432, 24, false)
     cmdBox:SetPoint("TOPLEFT", cmdLbl, "BOTTOMLEFT", 0, -4)
 
     local function applyPort(newPort)
@@ -1115,7 +1168,6 @@ local function ShowConnectModal(toggle)
     local calBtn = CreateFrame("Button", "AzerothCompassModalCalBtn", m, "UIPanelButtonTemplate")
     calBtn:SetSize(130, 24)
     calBtn:SetPoint("BOTTOMLEFT", m, "BOTTOMLEFT", 22, 30)
-    calBtn:SetText("Calibrar Pixel")
     calBtn:SetScript("OnClick", function()
         if NS.Pixel and NS.Pixel.Calibrate then NS.Pixel.Calibrate() end
     end)
@@ -1123,7 +1175,6 @@ local function ShowConnectModal(toggle)
     local okBtn = CreateFrame("Button", "AzerothCompassModalOkBtn", m, "UIPanelButtonTemplate")
     okBtn:SetSize(120, 24)
     okBtn:SetPoint("BOTTOMRIGHT", m, "BOTTOMRIGHT", -22, 30)
-    okBtn:SetText("Entendido")
     okBtn:SetScript("OnClick", function()
         AzerothCompassDB = AzerothCompassDB or {}
         AzerothCompassDB.seenWelcome = true
@@ -1132,13 +1183,35 @@ local function ShowConnectModal(toggle)
 
     local footer = m:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     footer:SetPoint("BOTTOM", m, "BOTTOM", 0, 10)
-    footer:SetText("Desarrollado por Ghost · © 2026 · ghost.swengineer@proton.me · /ac connect")
+
+    local function applyLang(lang)
+        local t = MODAL_STRINGS[lang] or MODAL_STRINGS.en
+        sub:SetText(t.sub)
+        steps:SetText(t.steps)
+        ghLbl:SetText(t.ghLbl)
+        portLbl:SetText(t.portLbl)
+        urlLbl:SetText(t.urlLbl)
+        cmdLbl:SetText(t.cmdLbl)
+        calBtn:SetText(t.calBtn)
+        okBtn:SetText(t.okBtn)
+        langBtn:SetText(t.langBtn)
+        footer:SetText(t.footer)
+    end
+
+    langBtn:SetScript("OnClick", function()
+        AzerothCompassDB = AzerothCompassDB or {}
+        local nextLang = (GetModalLang() == "es") and "en" or "es"
+        AzerothCompassDB.lang = nextLang
+        applyLang(nextLang)
+    end)
 
     m.portBox = portBox
     m.urlBox = urlBox
     m.cmdBox = cmdBox
+    m.applyLang = applyLang
     connectModal = m
 
+    applyLang(GetModalLang())
     applyPort(GetConfiguredPort())
     m:Show()
 end
@@ -1219,17 +1292,18 @@ local function CreateMinimapButton()
 
     btn:SetScript("OnEnter", function(self)
         if not GameTooltip then return end
+        local t = MODAL_STRINGS[GetModalLang()] or MODAL_STRINGS.en
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         GameTooltip:AddLine("|cfff3d796AzerothCompass|r |cff9eb0c7v1.0.0|r")
         local port = GetConfiguredPort()
         local pxState = (NS.Pixel and NS.Pixel.IsEnabled()) and "|cff3dd68cON (60x1 px)|r" or "|cffff6b6bOFF|r"
-        GameTooltip:AddLine("QR local: |cff5ec2ffhttp://localhost:" .. port .. "/qr|r", 0.85, 0.9, 0.96)
-        GameTooltip:AddLine("Tiempo real (Pixel): " .. pxState, 0.85, 0.9, 0.96)
+        GameTooltip:AddLine(t.ttQr .. "|cff5ec2ffhttp://localhost:" .. port .. "/qr|r", 0.85, 0.9, 0.96)
+        GameTooltip:AddLine(t.ttPixel .. pxState, 0.85, 0.9, 0.96)
         GameTooltip:AddLine(" ")
-        GameTooltip:AddLine("|cfff3d796Clic izquierdo:|r Abrir guia de conexion y QR", 1, 1, 1)
-        GameTooltip:AddLine("|cfff3d796Clic derecho:|r Sincronizar misiones/bolsas (/ac r)", 1, 1, 1)
-        GameTooltip:AddLine("|cfff3d796Shift + Clic derecho:|r Activar/ocultar linea Pixel", 1, 1, 1)
-        GameTooltip:AddLine("|cff9eb0c7Arrastra para mover alrededor del minimapa|r")
+        GameTooltip:AddLine(t.ttLeft, 1, 1, 1)
+        GameTooltip:AddLine(t.ttRight, 1, 1, 1)
+        GameTooltip:AddLine(t.ttShift, 1, 1, 1)
+        GameTooltip:AddLine(t.ttDrag)
         GameTooltip:Show()
     end)
 

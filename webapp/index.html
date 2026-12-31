@@ -1007,26 +1007,28 @@
 
   <div id="aboutModal" class="about-backdrop">
     <div class="about-card">
+      <button id="btnAboutLang" class="about-close" style="right:48px; width:38px; border-radius:999px; font-size:0.72rem;" title="Switch language ES/EN">EN</button>
       <button id="btnCloseAbout" class="about-close" title="Cerrar">✕</button>
       <img src="/icon-192.png" alt="AzerothCompass" class="about-logo" />
       <h2 class="about-title">AzerothCompass</h2>
       <span class="about-ver">v1.0.0 · WoW: Forever</span>
-      <p class="about-desc">
+      <p id="aboutDesc" class="about-desc">
         Mapa táctil interactivo en tiempo real pensado para <b>iPad, celular y segundo monitor</b>.
         100 % solo lectura, sin captura de video y con impacto casi nulo en los FPS.
       </p>
-      <div class="about-box">
+      <div id="aboutCmdsBox" class="about-box">
         <div><b>Comandos en WoW (alias /ac o /atm):</b></div>
         <div><code>/ac</code> — Ver zona, coordenadas y estado</div>
         <div><code>/ac connect</code> — Abrir guía de conexión y puerto</div>
-        <div><code>/ac r</code> — Sincronizar misiones y bolsas</div>
+        <div><code>/ac sync</code> — Enviar misiones/bolsas en vivo sin /reload</div>
+        <div><code>/ac r</code> — Sincronizar bolsas completas y recargar</div>
         <div><code>/ac junk on|off</code> — Auto-venta de grises</div>
-        <div><code>/ac pixel calibrate</code> — Calibrar tiempo real</div>
+        <div><code>/ac pixel on|off</code> — Mostrar u ocultar línea 60×1 px</div>
       </div>
       <div class="about-footer">
-        <span>Desarrollado por <b>Ghost</b> · © 2026</span>
+        <span id="aboutDevLine">Desarrollado por <b>Ghost</b> · © 2026</span>
         <a class="about-mail" href="mailto:ghost.swengineer@proton.me">ghost.swengineer@proton.me</a>
-        <a class="about-mail" href="/qr" target="_blank" rel="noopener" style="font-size:0.72rem; opacity:0.85;">Abrir página de código QR</a>
+        <a id="aboutQrLink" class="about-mail" href="/qr" target="_blank" rel="noopener" style="font-size:0.72rem; opacity:0.85;">Abrir página de código QR</a>
       </div>
     </div>
   </div>
@@ -3082,6 +3084,48 @@
     document.getElementById("btnCloseBags").onclick = () => closeBagsModal();
 
     const aboutModal = document.getElementById("aboutModal");
+    let aboutLang = (navigator.language || "es").toLowerCase().startsWith("es") ? "es" : "en";
+    function renderAboutLang() {
+      const btn = document.getElementById("btnAboutLang");
+      const desc = document.getElementById("aboutDesc");
+      const box = document.getElementById("aboutCmdsBox");
+      const dev = document.getElementById("aboutDevLine");
+      const qrLink = document.getElementById("aboutQrLink");
+      if (aboutLang === "en") {
+        btn.textContent = "ES";
+        desc.innerHTML = `Real-time interactive companion map built for <b>iPad, mobile, and second monitors</b>. 100% read-only, zero video capture, and near-zero FPS impact.`;
+        box.innerHTML = `
+          <div><b>In-Game Commands (<code>/ac</code> or <code>/atm</code>):</b></div>
+          <div><code>/ac</code> — Show zone, coordinates & live status</div>
+          <div><code>/ac connect</code> — Open setup guide, QR link & port</div>
+          <div><code>/ac sync</code> — Push quests & bags live (no /reload)</div>
+          <div><code>/ac r</code> — Full bag item list sync & reload</div>
+          <div><code>/ac junk on|off</code> — Toggle auto-sell gray junk</div>
+          <div><code>/ac pixel on|off</code> — Show or hide 60×1 px live strip</div>
+        `;
+        dev.innerHTML = `Developed by <b>Ghost</b> · © 2026`;
+        qrLink.textContent = "Open QR code page";
+      } else {
+        btn.textContent = "EN";
+        desc.innerHTML = `Mapa táctil interactivo en tiempo real pensado para <b>iPad, celular y segundo monitor</b>. 100 % solo lectura, sin captura de video y con impacto casi nulo en los FPS.`;
+        box.innerHTML = `
+          <div><b>Comandos en WoW (alias <code>/ac</code> o <code>/atm</code>):</b></div>
+          <div><code>/ac</code> — Ver zona, coordenadas y estado</div>
+          <div><code>/ac connect</code> — Abrir guía de conexión y puerto</div>
+          <div><code>/ac sync</code> — Enviar misiones/bolsas en vivo sin /reload</div>
+          <div><code>/ac r</code> — Sincronizar bolsas completas y recargar</div>
+          <div><code>/ac junk on|off</code> — Auto-venta de grises</div>
+          <div><code>/ac pixel on|off</code> — Mostrar u ocultar línea 60×1 px</div>
+        `;
+        dev.innerHTML = `Desarrollado por <b>Ghost</b> · © 2026`;
+        qrLink.textContent = "Abrir página de código QR";
+      }
+    }
+    renderAboutLang();
+    document.getElementById("btnAboutLang").onclick = () => {
+      aboutLang = aboutLang === "es" ? "en" : "es";
+      renderAboutLang();
+    };
     document.getElementById("btnAbout").onclick = () => aboutModal.classList.add("open");
     document.getElementById("btnCloseAbout").onclick = () => aboutModal.classList.remove("open");
     aboutModal.onclick = (ev) => {
