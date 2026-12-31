@@ -204,7 +204,7 @@ end
 local function FindQuestPinFromQuestie(qid, isComplete)
     local loader = _G and _G.QuestieLoader
     if not loader or not loader.ImportModule then return nil, nil, nil end
-    local okMod, qMap = pcall(loader.ImportModule, "QuestieMap")
+    local okMod, qMap = pcall(loader.ImportModule, loader, "QuestieMap")
     if not okMod or type(qMap) ~= "table" or type(qMap.questIdFrames) ~= "table" then
         return nil, nil, nil
     end
@@ -1222,7 +1222,7 @@ local function ShowConnectModal(toggle)
     end
 
     local m = CreateFrame("Frame", "AzerothCompassConnectModal", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    m:SetSize(478, 496)
+    m:SetSize(500, 520)
     m:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
     m:SetFrameStrata("DIALOG")
     m:SetMovable(true)
@@ -1250,8 +1250,10 @@ local function ShowConnectModal(toggle)
         table.insert(UISpecialFrames, "AzerothCompassConnectModal")
     end
 
+    local CONTENT_W = 452
+
     local closeBtn = CreateFrame("Button", "AzerothCompassModalCloseBtn", m, "UIPanelCloseButton")
-    closeBtn:SetPoint("TOPRIGHT", m, "TOPRIGHT", -5, -5)
+    closeBtn:SetPoint("TOPRIGHT", m, "TOPRIGHT", -6, -6)
 
     local langBtn = CreateFrame("Button", "AzerothCompassModalLangBtn", m, "UIPanelButtonTemplate")
     langBtn:SetSize(42, 22)
@@ -1259,48 +1261,64 @@ local function ShowConnectModal(toggle)
 
     local logo = m:CreateTexture(nil, "ARTWORK")
     logo:SetSize(36, 36)
-    logo:SetPoint("TOPLEFT", m, "TOPLEFT", 20, -16)
+    logo:SetPoint("TOPLEFT", m, "TOPLEFT", 24, -18)
     logo:SetTexture(ADDON_ICON_PATH)
 
     local title = m:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    title:SetPoint("LEFT", logo, "RIGHT", 10, 6)
+    title:SetPoint("LEFT", logo, "RIGHT", 10, 7)
     title:SetText("|cfff3d796AzerothCompass|r  |cff9eb0c7v1.0.0 · WoW: Forever|r")
 
     local sub = m:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+    sub:SetWidth(355)
+    sub:SetJustifyH("LEFT")
 
-    local steps = m:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    steps:SetPoint("TOPLEFT", m, "TOPLEFT", 22, -68)
-    steps:SetWidth(434)
+    local sepTop = m:CreateTexture(nil, "ARTWORK")
+    sepTop:SetHeight(1)
+    sepTop:SetWidth(CONTENT_W)
+    sepTop:SetPoint("TOPLEFT", m, "TOPLEFT", 24, -62)
+    sepTop:SetColorTexture(0.78, 0.64, 0.36, 0.35)
+
+    local steps = m:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    steps:SetPoint("TOPLEFT", sepTop, "BOTTOMLEFT", 0, -10)
+    steps:SetWidth(CONTENT_W)
     steps:SetJustifyH("LEFT")
-    steps:SetSpacing(4)
+    steps:SetSpacing(5)
+    if steps.SetWordWrap then steps:SetWordWrap(true) end
+
+    local sepMid = m:CreateTexture(nil, "ARTWORK")
+    sepMid:SetHeight(1)
+    sepMid:SetWidth(CONTENT_W)
+    sepMid:SetPoint("TOPLEFT", steps, "BOTTOMLEFT", 0, -12)
+    sepMid:SetColorTexture(0.78, 0.64, 0.36, 0.28)
+
+    local function MakeFieldLabel(anchor)
+        local lbl = m:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        lbl:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -10)
+        lbl:SetWidth(CONTENT_W)
+        lbl:SetJustifyH("LEFT")
+        if lbl.SetWordWrap then lbl:SetWordWrap(true) end
+        return lbl
+    end
 
     -- URL oficial del Companion Bridge en GitHub
-    local ghLbl = m:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    ghLbl:SetPoint("TOPLEFT", m, "TOPLEFT", 22, -218)
-
-    local ghBox = CreateCleanEditBox("AzerothCompassModalGitHubBox", m, 432, 24, false)
+    local ghLbl = MakeFieldLabel(sepMid)
+    local ghBox = CreateCleanEditBox("AzerothCompassModalGitHubBox", m, CONTENT_W, 24, false)
     ghBox:SetPoint("TOPLEFT", ghLbl, "BOTTOMLEFT", 0, -4)
     ghBox:SetText("https://github.com/ghosthien/AzerothCompass")
 
     -- Selector de puerto configurable
-    local portLbl = m:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    portLbl:SetPoint("TOPLEFT", ghBox, "BOTTOMLEFT", 0, -10)
-
+    local portLbl = MakeFieldLabel(ghBox)
     local portBox = CreateCleanEditBox("AzerothCompassModalPortBox", m, 74, 24, true)
     portBox:SetPoint("TOPLEFT", portLbl, "BOTTOMLEFT", 0, -5)
     portBox:SetMaxLetters(5)
 
-    local urlLbl = m:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    urlLbl:SetPoint("TOPLEFT", portBox, "BOTTOMLEFT", 0, -10)
-
-    local urlBox = CreateCleanEditBox("AzerothCompassModalUrlBox", m, 432, 24, false)
+    local urlLbl = MakeFieldLabel(portBox)
+    local urlBox = CreateCleanEditBox("AzerothCompassModalUrlBox", m, CONTENT_W, 24, false)
     urlBox:SetPoint("TOPLEFT", urlLbl, "BOTTOMLEFT", 0, -4)
 
-    local cmdLbl = m:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    cmdLbl:SetPoint("TOPLEFT", urlBox, "BOTTOMLEFT", 0, -10)
-
-    local cmdBox = CreateCleanEditBox("AzerothCompassModalCmdBox", m, 432, 24, false)
+    local cmdLbl = MakeFieldLabel(urlBox)
+    local cmdBox = CreateCleanEditBox("AzerothCompassModalCmdBox", m, CONTENT_W, 24, false)
     cmdBox:SetPoint("TOPLEFT", cmdLbl, "BOTTOMLEFT", 0, -4)
 
     local function applyPort(newPort)
@@ -1332,9 +1350,15 @@ local function ShowConnectModal(toggle)
         pb:SetScript("OnClick", function() applyPort(pVal) end)
     end
 
+    local sepBot = m:CreateTexture(nil, "ARTWORK")
+    sepBot:SetHeight(1)
+    sepBot:SetWidth(CONTENT_W)
+    sepBot:SetPoint("BOTTOMLEFT", m, "BOTTOMLEFT", 24, 92)
+    sepBot:SetColorTexture(0.78, 0.64, 0.36, 0.28)
+
     local calBtn = CreateFrame("Button", "AzerothCompassModalCalBtn", m, "UIPanelButtonTemplate")
-    calBtn:SetSize(130, 24)
-    calBtn:SetPoint("BOTTOMLEFT", m, "BOTTOMLEFT", 22, 42)
+    calBtn:SetSize(134, 24)
+    calBtn:SetPoint("BOTTOMLEFT", m, "BOTTOMLEFT", 24, 58)
     calBtn:SetScript("OnClick", function()
         if NS.Pixel and NS.Pixel.Calibrate then NS.Pixel.Calibrate() end
     end)
@@ -1350,22 +1374,25 @@ local function ShowConnectModal(toggle)
         if GameTooltip then GameTooltip:Hide() end
     end)
 
-    local calHint = m:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    calHint:SetPoint("BOTTOMLEFT", m, "BOTTOMLEFT", 22, 24)
-    calHint:SetWidth(434)
-    calHint:SetJustifyH("LEFT")
-
     local okBtn = CreateFrame("Button", "AzerothCompassModalOkBtn", m, "UIPanelButtonTemplate")
-    okBtn:SetSize(120, 24)
-    okBtn:SetPoint("BOTTOMRIGHT", m, "BOTTOMRIGHT", -22, 42)
+    okBtn:SetSize(124, 24)
+    okBtn:SetPoint("BOTTOMRIGHT", m, "BOTTOMRIGHT", -24, 58)
     okBtn:SetScript("OnClick", function()
         AzerothCompassDB = AzerothCompassDB or {}
         AzerothCompassDB.seenWelcome = true
         m:Hide()
     end)
 
+    local calHint = m:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    calHint:SetPoint("TOPLEFT", calBtn, "BOTTOMLEFT", 0, -7)
+    calHint:SetWidth(CONTENT_W)
+    calHint:SetJustifyH("CENTER")
+    if calHint.SetWordWrap then calHint:SetWordWrap(true) end
+
     local footer = m:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    footer:SetPoint("BOTTOM", m, "BOTTOM", 0, 8)
+    footer:SetPoint("BOTTOM", m, "BOTTOM", 0, 14)
+    footer:SetWidth(CONTENT_W)
+    footer:SetJustifyH("CENTER")
 
     local function applyLang(lang)
         local t = MODAL_STRINGS[lang] or MODAL_STRINGS.en
