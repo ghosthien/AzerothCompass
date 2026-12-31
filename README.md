@@ -29,9 +29,17 @@ Por seguridad de Blizzard, los addons en Lua dentro de World of Warcraft **no pu
 - **Desde CurseForge:** busca **AzerothCompass** e instálalo.
 - **Manualmente desde este repo:** ejecuta clic derecho → *Ejecutar con PowerShell* sobre `instalar_addon_windows.ps1`, o copia `addon/AzerothCompass` dentro de `World of Warcraft\_forever_\Interface\AddOns\`.
 
-### 2. Iniciar el puente local en tu PC (doble clic)
-- **Windows:** haz doble clic en **`iniciar_windows.bat`**.
-- **macOS / Linux:** ejecuta `chmod +x iniciar_mac_linux.sh && ./iniciar_mac_linux.sh`.
+### 2. Descargar y ejecutar el puente local en tu PC
+1. Descarga el proyecto desde GitHub (**Code → Download ZIP**, o `Source code (zip)` en [Releases](https://github.com/ghosthien/AzerothCompass/releases)) y **descomprime la carpeta completa** en cualquier lugar cómodo de tu PC, por ejemplo:
+   - `C:\AzerothCompass\`
+   - `Documentos\AzerothCompass\`
+   - `Escritorio\AzerothCompass\`
+   - **No** necesitas meter el puente dentro de `World of Warcraft\_forever_\Interface\AddOns\` (ahí solo va el addon instalado por CurseForge o `addon/AzerothCompass/`). El puente detecta tu instalación de WoW automáticamente.
+2. **Importante:** mantén `iniciar_windows.bat` (o `iniciar_mac_linux.sh`) **siempre dentro de esa misma carpeta** junto a `bridge/` y `webapp/` — **no saques el `.bat` suelto al Escritorio**, o no encontrará los archivos del puente.
+   - *Tip para Windows:* si quieres abrirlo desde el Escritorio, haz **clic derecho en `iniciar_windows.bat` → Crear acceso directo** (o *Enviar a → Escritorio*) y mueve solo el **acceso directo**.
+3. Ejecuta el puente:
+   - **Windows:** doble clic en **`iniciar_windows.bat`**.
+   - **macOS / Linux:** abre una terminal dentro de esa carpeta y ejecuta `chmod +x iniciar_mac_linux.sh && ./iniciar_mac_linux.sh`.
 
 La primera vez el script crea `.venv`, instala las dependencias automáticamente, extrae los mapas desde tu carpeta local de WoW y **abre automáticamente la página del código QR en tu navegador**.
 *(Si el puerto `8080` está ocupado, el puente busca automáticamente un puerto libre o puedes pasar `--port 8081`.)*
