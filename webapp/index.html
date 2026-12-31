@@ -918,7 +918,6 @@
     <div class="panel-header">
       <span>Misiones (<span id="questCount">0</span>)</span>
       <div class="panel-header-right">
-        <span id="mapStatusPill" class="map-status-pill">ID: --</span>
         <button id="btnCloseQuests" class="gps-clear-btn panel-close-btn" title="Cerrar misiones">✕</button>
       </div>
     </div>
@@ -2175,6 +2174,7 @@
 
     function updateMapStatusPill(mapId, hasImage) {
       const pill = document.getElementById("mapStatusPill");
+      if (!pill) return;
       if (!mapId) {
         pill.textContent = "ID: --";
         pill.className = "map-status-pill";
