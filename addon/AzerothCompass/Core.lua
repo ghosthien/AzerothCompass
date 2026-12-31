@@ -201,10 +201,50 @@ local function FindQuestPinAcrossZones(qid, preferredZoneName, currentMapID, map
     return nil, nil, nil
 end
 
+local function FindQuestPinFromQuestie(qid, isComplete)
+    local loader = _G and _G.QuestieLoader
+    if not loader or not loader.ImportModule then return nil, nil, nil end
+    local okMod, qMap = pcall(loader.ImportModule, "QuestieMap")
+    if not okMod or type(qMap) ~= "table" or type(qMap.questIdFrames) ~= "table" then
+        return nil, nil, nil
+    end
+    local frames = qMap.questIdFrames[qid]
+    if type(frames) ~= "table" then return nil, nil, nil end
+
+    local bestMap, bestX, bestY = nil, nil, nil
+    for _, frameName in pairs(frames) do
+        local fr = (type(frameName) == "string") and _G[frameName] or nil
+        if type(fr) == "table" and not fr.miniMapIcon then
+            local um = SafeNum(fr.UiMapID)
+            local fx = SafeNum(fr.x)
+            local fy = SafeNum(fr.y)
+            if um and um > 0 and fx and fy then
+                -- Questie guarda x,y en 0..100
+                local nx = (fx > 1) and (fx / 100.0) or fx
+                local ny = (fy > 1) and (fy / 100.0) or fy
+                if nx >= 0 and nx <= 1 and ny >= 0 and ny <= 1 then
+                    local fType = (type(fr.data) == "table") and SafeStr(fr.data.Type) or ""
+                    if isComplete and fType == "complete" then
+                        return math.floor(um), nx, ny
+                    end
+                    if not bestMap then
+                        bestMap, bestX, bestY = math.floor(um), nx, ny
+                    end
+                end
+            end
+        end
+    end
+    return bestMap, bestX, bestY
+end
+
 local function CollectQuests(currentMapID, inInstance)
     local quests = {}
     if not C_QuestLog or not C_QuestLog.GetNumQuestLogEntries then
         return quests
+    end
+
+    if not inInstance and QuestPOIUpdateIcons then
+        pcall(QuestPOIUpdateIcons)
     end
 
     local okCount, numEntriesRaw = pcall(C_QuestLog.GetNumQuestLogEntries)
@@ -304,6 +344,26 @@ local function CollectQuests(currentMapID, inInstance)
                             if foundMap and foundX and foundY then
                                 targetMapId = foundMap
                                 targetX, targetY = foundX, foundY
+                            end
+                        end
+
+                        -- 3.6) Respaldo opcional con QuestPOIGetIconInfo y QuestieMap (100 % solo lectura)
+                        --      Cubre misiones sin pin nativo de Blizzard (ej. Perdida en la batalla /
+                        --      misiones de pistas de WoW: Forever si Questie las dibuja en el mapa).
+                        if not (targetX and targetY) and QuestPOIGetIconInfo and currentMapID then
+                            local okPoi, _, pxPoi, pyPoi = pcall(QuestPOIGetIconInfo, qid)
+                            local sx, sy = okPoi and SafeNum(pxPoi) or nil, okPoi and SafeNum(pyPoi) or nil
+                            if sx and sy and (sx > 0 or sy > 0) and sx <= 1 and sy <= 1 then
+                                targetMapId = math.floor(currentMapID)
+                                targetX, targetY = sx, sy
+                            end
+                        end
+
+                        if not (targetX and targetY) then
+                            local qMapId, qxQ, qyQ = FindQuestPinFromQuestie(qid, isComplete)
+                            if qMapId and qxQ and qyQ then
+                                targetMapId = qMapId
+                                targetX, targetY = qxQ, qyQ
                             end
                         end
 
