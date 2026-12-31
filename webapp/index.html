@@ -1890,7 +1890,7 @@
 
       document.getElementById("gpsArrowSlot").innerHTML = makeArrowSvg(dir);
       document.getElementById("gpsLabel").textContent = gpsTarget.label;
-      document.getElementById("gpsDist").textContent = `${dist.toFixed(1)} u`;
+      document.getElementById("gpsDist").textContent = formatMeters(dist);
       bar.classList.add("visible");
     }
 
@@ -2121,7 +2121,19 @@
       };
     }
 
-    function formatDistanceToPlayer(tx, ty) {
+    const CITY_MAP_IDS = new Set([1453, 1454, 1455, 1456, 1457, 1458]);
+
+    function formatMeters(distMapUnits, mapIdOverride = null) {
+      const mid = Number(mapIdOverride || getDisplayedMapId() || (latestData && latestData.mapId) || 0);
+      const scale = CITY_MAP_IDS.has(mid) ? 8 : 24; // escala aprox. en metros reales de WoW
+      const meters = Math.max(0, Math.round(distMapUnits * scale));
+      if (meters >= 1000) {
+        return `${(meters / 1000).toFixed(1)} km`;
+      }
+      return `${meters} m`;
+    }
+
+    function formatDistanceToPlayerHtml(tx, ty) {
       if (!latestData || typeof latestData.x !== "number" || typeof latestData.y !== "number") {
         return "Distancia no disponible";
       }
@@ -2129,9 +2141,11 @@
       const dy = (ty - latestData.y) * 100;
       const dist = Math.hypot(dx * 1.5, dy); // compensado por aspecto 3:2
       const angle = Math.atan2(-dy, dx) * 180 / Math.PI;
-      const dirs = ["→ E", "↗ NE", "↑ N", "↖ NO", "← O", "↙ SO", "↓ S", "↘ SE"];
+      const dirKeys = ["E", "NE", "N", "NW", "W", "SW", "S", "SE"];
+      const dirLabels = ["E", "NE", "N", "NO", "O", "SO", "S", "SE"];
       const dirIdx = Math.round((((angle % 360) + 360) % 360) / 45) % 8;
-      return `${dist.toFixed(1)} u (${dirs[dirIdx]})`;
+      const arrow = makeArrowSvg(dirKeys[dirIdx]).replace('style="transform:', 'style="vertical-align:-2px; margin-right:2px; transform:');
+      return `${formatMeters(dist)} (${arrow}${dirLabels[dirIdx]})`;
     }
 
     function drawGrid() {
@@ -2347,13 +2361,13 @@
           popupAnchor: [0, -24],
           html: `<div class="custom-pin"><div class="custom-pin-dot"></div></div>`
         });
-        const distText = formatDistanceToPlayer(p.x, p.y);
+        const distHtml = formatDistanceToPlayerHtml(p.x, p.y);
         const popupHtml = `
           <div>
             <b style="color:#e6a8ff;">${escapeHtml(p.label)}</b>
             <div style="font-size:0.78rem; color:#9eb0c7; margin-top:3px;">
               Coords: ${(p.x * 100).toFixed(1)}, ${(p.y * 100).toFixed(1)}<br/>
-              Distancia: <b style="color:#f3d796;">${escapeHtml(distText)}</b>
+              Distancia: <b style="color:#f3d796;">${distHtml}</b>
             </div>
             <div class="popup-btn-row">
               <button class="popup-btn" onclick="window.setGpsTarget(${Number(mapId)}, ${p.x}, ${p.y}, '${escapeHtml(p.label).replace(/'/g, "\\'")}')">Ruta GPS</button>
@@ -2717,7 +2731,7 @@
             const objHtml = (q.objectives || [])
               .map(o => `<div style="margin-top:3px; opacity:${o.finished ? 0.6 : 1};">${o.finished ? "✓" : "•"} ${escapeHtml(o.text)}</div>`)
               .join("");
-            const distPart = !previewMap ? ` · ${escapeHtml(formatDistanceToPlayer(pinCoords.x, pinCoords.y))}` : "";
+            const distPart = !previewMap ? ` · ${formatDistanceToPlayerHtml(pinCoords.x, pinCoords.y)}` : "";
             const distHtml = `<div style="margin-top:5px; font-size:0.75rem; color:#9eb0c7;">Coords: ${(pinCoords.x * 100).toFixed(1)}, ${(pinCoords.y * 100).toFixed(1)}${distPart}</div>`;
             const gpsAction = `<div class="popup-btn-row"><button class="popup-btn" onclick="window.setGpsTarget(${Number(displayMapId)}, ${pinCoords.x}, ${pinCoords.y}, '${escapeHtml(q.title).replace(/'/g, "\\'")}')">Trazar ruta GPS</button></div>`;
             const targetLayer = q.complete ? questDoneLayer : questActiveLayer;

@@ -1054,9 +1054,12 @@ local MODAL_STRINGS = {
             "|cfff3d7963.|r Posicion, misiones y bolsas se actualizan en vivo (sin /reload) via una micro-linea discreta de |cffffffff60x1 px|r (ocultable con |cfff3d796/ac pixel off|r).",
         ghLbl = "Descargar puente local en GitHub (clic + Ctrl+C para copiar):",
         portLbl = "Puerto local (si 8080 esta ocupado, el puente elige uno libre):",
-        urlLbl = "URL del Codigo QR (si no se abre automaticamente en tu PC):",
+        urlLbl = "URL del Codigo QR (se abre sola con iniciar_windows.bat; o copiala en tu navegador):",
         cmdLbl = "Archivo / comando para iniciar el puente dentro de su carpeta:",
         calBtn = "Calibrar Pixel",
+        calHint = "Resalta la micro-linea 60x1 px (6 s) para comprobar que nada la tape.",
+        calTipTitle = "Calibrar Pixel Bridge",
+        calTipBody = "Muestra durante 6 s una etiqueta junto a la micro-linea de 60x1 px en la esquina superior izquierda para comprobar que esta visible y sin otro addon encima (util si el puente no enlaza el tiempo real).",
         okBtn = "Entendido",
         langBtn = "EN",
         footer = "Desarrollado por Ghost · © 2026 · ghost.swengineer@proton.me · /ac connect",
@@ -1075,9 +1078,12 @@ local MODAL_STRINGS = {
             "|cfff3d7963.|r Position, quests & bags sync live (no /reload needed) via a tiny |cffffffff60x1 px|r strip at top-left (hide anytime with |cfff3d796/ac pixel off|r).",
         ghLbl = "Download local companion bridge on GitHub (click + Ctrl+C):",
         portLbl = "Local port (if 8080 is busy, the bridge picks a free port):",
-        urlLbl = "QR Code URL (if it does not open automatically on your PC):",
+        urlLbl = "QR Code URL (opens automatically via iniciar_windows.bat, or copy into your browser):",
         cmdLbl = "Launcher file / command inside the extracted bridge folder:",
         calBtn = "Calibrate Pixel",
+        calHint = "Highlights the 60x1 px strip (6s) to verify nothing is covering it.",
+        calTipTitle = "Calibrate Pixel Bridge",
+        calTipBody = "Shows a 6-second marker next to the 60x1 px strip at the top-left corner so you can confirm it is visible and uncovered (useful if live tracking does not lock).",
         okBtn = "Got it",
         langBtn = "ES",
         footer = "Developed by Ghost · © 2026 · ghost.swengineer@proton.me · /ac connect",
@@ -1156,7 +1162,7 @@ local function ShowConnectModal(toggle)
     end
 
     local m = CreateFrame("Frame", "AzerothCompassConnectModal", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    m:SetSize(478, 480)
+    m:SetSize(478, 496)
     m:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
     m:SetFrameStrata("DIALOG")
     m:SetMovable(true)
@@ -1268,14 +1274,30 @@ local function ShowConnectModal(toggle)
 
     local calBtn = CreateFrame("Button", "AzerothCompassModalCalBtn", m, "UIPanelButtonTemplate")
     calBtn:SetSize(130, 24)
-    calBtn:SetPoint("BOTTOMLEFT", m, "BOTTOMLEFT", 22, 30)
+    calBtn:SetPoint("BOTTOMLEFT", m, "BOTTOMLEFT", 22, 42)
     calBtn:SetScript("OnClick", function()
         if NS.Pixel and NS.Pixel.Calibrate then NS.Pixel.Calibrate() end
     end)
+    calBtn:SetScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        local t = MODAL_STRINGS[GetModalLang()] or MODAL_STRINGS.en
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("|cfff3d796" .. t.calTipTitle .. "|r")
+        GameTooltip:AddLine(t.calTipBody, 0.9, 0.93, 0.98, true)
+        GameTooltip:Show()
+    end)
+    calBtn:SetScript("OnLeave", function()
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+
+    local calHint = m:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    calHint:SetPoint("BOTTOMLEFT", m, "BOTTOMLEFT", 22, 24)
+    calHint:SetWidth(434)
+    calHint:SetJustifyH("LEFT")
 
     local okBtn = CreateFrame("Button", "AzerothCompassModalOkBtn", m, "UIPanelButtonTemplate")
     okBtn:SetSize(120, 24)
-    okBtn:SetPoint("BOTTOMRIGHT", m, "BOTTOMRIGHT", -22, 30)
+    okBtn:SetPoint("BOTTOMRIGHT", m, "BOTTOMRIGHT", -22, 42)
     okBtn:SetScript("OnClick", function()
         AzerothCompassDB = AzerothCompassDB or {}
         AzerothCompassDB.seenWelcome = true
@@ -1283,7 +1305,7 @@ local function ShowConnectModal(toggle)
     end)
 
     local footer = m:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    footer:SetPoint("BOTTOM", m, "BOTTOM", 0, 10)
+    footer:SetPoint("BOTTOM", m, "BOTTOM", 0, 8)
 
     local function applyLang(lang)
         local t = MODAL_STRINGS[lang] or MODAL_STRINGS.en
@@ -1294,6 +1316,7 @@ local function ShowConnectModal(toggle)
         urlLbl:SetText(t.urlLbl)
         cmdLbl:SetText(t.cmdLbl)
         calBtn:SetText(t.calBtn)
+        calHint:SetText(t.calHint)
         okBtn:SetText(t.okBtn)
         langBtn:SetText(t.langBtn)
         footer:SetText(t.footer)
