@@ -45,7 +45,9 @@ For security reasons, World of Warcraft addons run in a sandbox and **cannot ope
    - **Windows:** Double-click **`iniciar_windows.bat`**.
    - **macOS / Linux:** Open a terminal inside that folder and run `chmod +x iniciar_mac_linux.sh && ./iniciar_mac_linux.sh`.
 
-On first run, it automatically creates `.venv`, installs dependencies, extracts your local WoW maps, and **opens the QR code page in your browser**. *(If port `8080` is busy, it automatically picks a free port, or you can pass `--port 8081`.)*
+On **first run only**, it automatically creates `.venv`, installs dependencies, extracts your local WoW maps (~10–15 s), and **opens the QR code page in your browser**. From the **second run onward**, it starts in **1 second** without reinstalling or re-extracting anything *(keep this folder on your PC; if you close the bridge or reboot your PC, start it again when playing)*. *(If port `8080` is busy, it automatically picks a free port, or you can pass `--port 8081`.)*
+
+- **Optional — Windows Auto-Start (no need to run the `.bat` again):** After running `iniciar_windows.bat` once, double-click **`auto_inicio_windows.bat`** to have the local bridge start silently in the background whenever Windows boots (uses only your standard Windows `Startup` folder — no Registry changes, no admin rights). Double-click `auto_inicio_windows.bat` again anytime to disable it.
 
 #### 3. Open on iPad, Phone, or Second Monitor
 1. Scan the **QR code** that opens on your PC using your **iPad or smartphone** (or open `http://localhost:8080` directly on a **second monitor**).
@@ -112,7 +114,9 @@ Por seguridad de Blizzard, los addons en Lua dentro de World of Warcraft **no pu
    - **Windows:** doble clic en **`iniciar_windows.bat`**.
    - **macOS / Linux:** abre una terminal dentro de esa carpeta y ejecuta `chmod +x iniciar_mac_linux.sh && ./iniciar_mac_linux.sh`.
 
-La primera vez el script crea `.venv`, instala las dependencias automáticamente, extrae los mapas desde tu carpeta local de WoW y **abre automáticamente la página del código QR en tu navegador**. *(Si el puerto `8080` está ocupado, busca un puerto libre automáticamente o puedes pasar `--port 8081`.)*
+La **primera vez únicamente**, el script crea `.venv`, instala las dependencias automáticamente, extrae tus mapas locales de WoW (~10–15 s) y **abre automáticamente la página del código QR en tu navegador**. Desde la **segunda vez en adelante**, arranca en **1 segundo** sin volver a instalar ni extraer nada *(mantén esta carpeta en tu PC; si cierras la ventana o reinicias el PC, vuelve a abrirlo cuando juegues)*. *(Si el puerto `8080` está ocupado, busca un puerto libre automáticamente o puedes pasar `--port 8081`.)*
+
+- **Opcional — Inicio automático con Windows (para no volver a abrir el `.bat`):** después de ejecutar `iniciar_windows.bat` una primera vez, haz doble clic en **`auto_inicio_windows.bat`** para que el puente local arranque solo en segundo plano al encender tu PC (usa únicamente la carpeta estándar `Startup` de Windows — sin tocar el Registro ni pedir permisos de administrador). Vuelve a hacer doble clic en `auto_inicio_windows.bat` cuando quieras desactivarlo.
 
 #### 3. Abrir en tu iPad, celular o segundo monitor
 1. Escanea el **código QR** que se abrió en tu PC desde tu **iPad o celular** (o abre `http://localhost:8080` directamente en un **segundo monitor**).

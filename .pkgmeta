@@ -10,6 +10,7 @@ ignore:
   - PLAN.md
   - PROMPTS_ANTIGRAVITY.md
   - iniciar_windows.bat
+  - auto_inicio_windows.bat
   - iniciar_mac_linux.sh
   - instalar_addon_windows.ps1
   - assets
