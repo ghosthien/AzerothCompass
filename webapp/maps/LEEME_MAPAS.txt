@@ -1,0 +1,30 @@
+=== COMO AGREGAR LOS MAPAS VISUALES DE WOW: FOREVER ===
+
+Por defecto, la app dibuja una grilla cartografica 3:2 (coordenadas 0..100).
+Cuando quieras ver el mapa ilustrado real de cada zona debajo de tu flecha:
+
+1. En AzerothCompass, los mapas se extraen automaticamente desde tu instalacion local
+   de WoW: Forever al iniciar el puente (o ejecutando):
+     .venv\Scripts\python.exe bridge\casc_extractor.py --only-missing
+
+   Si prefieres revisar zonas manualmente, mira el numero "ID" en el panel de misiones
+   (o escribe /ac en WoW) y ejecuta:
+     .venv\Scripts\python.exe bridge\prepare_maps.py status
+
+2. Convierte y guarda cada mapa en esta carpeta usando su uiMapID exacto:
+   - Desde una imagen limpia (PNG/JPG/BMP/TGA):
+       .venv\Scripts\python.exe bridge\prepare_maps.py convert ruta\mapa.png --id 1421
+   - Desde los 12 tiles (4x3 de 256x256, ej. exportados con wow.export):
+       .venv\Scripts\python.exe bridge\prepare_maps.py stitch ruta\carpeta_tiles --id 1421
+   - Desde una captura de pantalla del mapa abierto en WoW (_forever_\Screenshots):
+       .venv\Scripts\python.exe bridge\prepare_maps.py crop-screenshot "C:\Program Files (x86)\World of Warcraft\_forever_\Screenshots\WoWScrnShot_....jpg" --id 1421
+   - Por lotes (si ya tienes una carpeta con 1411.png, 1413.png, 1421.png...):
+       .venv\Scripts\python.exe bridge\prepare_maps.py batch ruta\carpeta_mapas
+
+3. Todos los archivos se guardan como webapp/maps/<uiMapID>.webp (1500x1000, proporcion exacta 3:2).
+   La pagina del iPad detecta y carga el mapa automaticamente al cambiar de zona
+   (o al tocar el boton "Recargar mapa" dentro del menu de Capas).
+
+NOTA DE DERECHOS DE AUTOR:
+Esta carpeta ignora *.webp, *.png, *.jpg y *.jpeg en .gitignore para que tus mapas
+locales nunca se suban accidentalmente a un repositorio publico.

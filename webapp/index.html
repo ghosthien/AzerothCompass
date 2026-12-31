@@ -1,0 +1,3302 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AzerothCompass" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <title>AzerothCompass — WoW: Forever</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg-map: radial-gradient(circle at center, #182131 0%, #0c0f15 100%);
+      --panel-bg: rgba(14, 18, 26, 0.88);
+      --panel-border: rgba(200, 164, 93, 0.42);
+      --text-main: #f0eadc;
+      --text-muted: #9eb0c7;
+      --accent: #f3d796;
+      --accent-strong: #c8a45d;
+      --item-bg: rgba(255, 255, 255, 0.045);
+      --item-border: rgba(255, 255, 255, 0.08);
+      --grid-line: rgba(200, 164, 93, 0.16);
+      --grid-label: rgba(243, 215, 150, 0.55);
+      --shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
+      --diff-gray-bg: rgba(148, 163, 184, 0.18);
+      --diff-gray-fg: #9aa7ba;
+      --diff-green-bg: rgba(64, 192, 64, 0.22);
+      --diff-green-fg: #5ce079;
+      --diff-yellow-bg: rgba(243, 215, 150, 0.22);
+      --diff-yellow-fg: #f7d97e;
+      --diff-orange-bg: rgba(255, 138, 56, 0.24);
+      --diff-orange-fg: #ffa057;
+      --diff-red-bg: rgba(255, 76, 76, 0.24);
+      --diff-red-fg: #ff6b6b;
+    }
+
+    body.theme-parchment {
+      --bg-map: radial-gradient(circle at center, #dfd1b0 0%, #bfa980 100%);
+      --panel-bg: rgba(242, 232, 208, 0.92);
+      --panel-border: rgba(122, 86, 40, 0.55);
+      --text-main: #2a1e12;
+      --text-muted: #654e34;
+      --accent: #7a4714;
+      --accent-strong: #9e6220;
+      --item-bg: rgba(122, 86, 40, 0.08);
+      --item-border: rgba(122, 86, 40, 0.22);
+      --grid-line: rgba(94, 62, 26, 0.22);
+      --grid-label: rgba(94, 62, 26, 0.65);
+      --shadow: 0 10px 28px rgba(52, 34, 14, 0.28);
+      --diff-gray-bg: rgba(110, 106, 98, 0.16);
+      --diff-gray-fg: #666159;
+      --diff-green-bg: rgba(31, 122, 56, 0.16);
+      --diff-green-fg: #1c7333;
+      --diff-yellow-bg: rgba(180, 126, 12, 0.18);
+      --diff-yellow-fg: #8c5c00;
+      --diff-orange-bg: rgba(196, 84, 0, 0.18);
+      --diff-orange-fg: #b84900;
+      --diff-red-bg: rgba(186, 28, 28, 0.16);
+      --diff-red-fg: #b31b1b;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; width: 100%;
+      background: #0c0f15; color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+      -webkit-user-select: none; user-select: none;
+    }
+
+    #map { height: 100%; width: 100%; background: var(--bg-map); }
+
+    /* Transicion suave para Modo Cine */
+    .ui-chrome { transition: opacity 0.22s ease, transform 0.25s ease; }
+    body.cinema-mode .ui-chrome {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+    body.cinema-mode .topbar { transform: translate(-50%, -24px); }
+    body.cinema-mode .preview-banner { opacity: 0 !important; pointer-events: none !important; }
+    body.cinema-mode .gps-bar { opacity: 0 !important; pointer-events: none !important; }
+    body.cinema-mode .controls { transform: translateX(70px); }
+    body.cinema-mode .quest-panel { transform: translateX(-340px); }
+    body.cinema-mode .layers-popover { opacity: 0; pointer-events: none; transform: scale(0.95); }
+
+    .cinema-exit {
+      position: fixed; right: 16px; bottom: max(20px, env(safe-area-inset-bottom));
+      z-index: 1200; padding: 9px 14px; border-radius: 999px;
+      border: 1px solid var(--panel-border);
+      background: var(--panel-bg); color: var(--accent);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      font-size: 0.82rem; font-weight: 700; cursor: pointer;
+      box-shadow: var(--shadow);
+      opacity: 0; pointer-events: none; transform: translateY(10px);
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+    body.cinema-mode .cinema-exit {
+      opacity: 0.88; pointer-events: auto; transform: translateY(0);
+    }
+
+    .topbar {
+      position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+      z-index: 1000; display: flex; align-items: center; gap: 12px;
+      padding: 9px 18px; border-radius: 999px;
+      background: var(--panel-bg);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--panel-border);
+      box-shadow: var(--shadow);
+      max-width: 94vw; white-space: nowrap;
+    }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: #e55353; flex-shrink: 0; }
+    .dot.ok { background: #3dd68c; box-shadow: 0 0 9px #3dd68c; }
+    .dot.live { background: #2cf298; box-shadow: 0 0 11px #2cf298; animation: pulseLive 1.8s infinite; }
+    .dot.warn { background: #f0b429; box-shadow: 0 0 9px #f0b429; }
+    .dot.combat { background: #ff5252; box-shadow: 0 0 11px #ff5252; animation: pulseLive 0.9s infinite; }
+    @keyframes pulseLive {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.22); opacity: 0.72; }
+    }
+    .zone-wrap { display: flex; flex-direction: column; min-width: 0; }
+    .zone-title { font-weight: 700; font-size: 0.96rem; color: var(--accent); overflow: hidden; text-overflow: ellipsis; }
+    .subzone { font-size: 0.72rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; }
+    .live-badge {
+      font-size: 0.68rem; font-weight: 700; padding: 3px 8px; border-radius: 999px;
+      border: 1px solid var(--item-border); background: var(--item-bg);
+      color: var(--text-muted); flex-shrink: 0;
+    }
+    .live-badge.pixel {
+      background: rgba(44, 242, 152, 0.16); border-color: rgba(44, 242, 152, 0.45);
+      color: #3dd68c;
+    }
+    .live-badge.reload {
+      background: rgba(200, 164, 93, 0.16); border-color: rgba(200, 164, 93, 0.45);
+      color: var(--accent);
+    }
+    .live-badge.instance {
+      background: rgba(240, 180, 41, 0.18); border-color: rgba(240, 180, 41, 0.5);
+      color: #f0b429;
+    }
+    .live-badge.combat {
+      background: rgba(255, 82, 82, 0.2); border-color: rgba(255, 82, 82, 0.55);
+      color: #ff7b7b;
+    }
+    .coords {
+      font-variant-numeric: tabular-nums; font-size: 0.9rem; font-weight: 600;
+      padding: 3px 9px; border-radius: 8px;
+      background: var(--item-bg); border: 1px solid var(--item-border);
+      color: var(--text-main);
+    }
+    .bag-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border-radius: 999px;
+      background: var(--item-bg); border: 1px solid var(--item-border);
+      color: var(--text-main); font-size: 0.78rem; font-weight: 700;
+      font-variant-numeric: tabular-nums; cursor: pointer; flex-shrink: 0;
+    }
+    .bag-pill.warn { border-color: rgba(240, 180, 41, 0.6); color: #f5c34b; background: rgba(240, 180, 41, 0.14); }
+    .bag-pill.full { border-color: rgba(255, 92, 92, 0.65); color: #ff7b7b; background: rgba(255, 92, 92, 0.16); }
+    .bag-pill:active { transform: scale(0.95); }
+
+    .bags-popover {
+      position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 64px);
+      right: 14px; z-index: 1080; width: min(420px, calc(100vw - 28px)); max-height: 70vh;
+      display: none; flex-direction: column;
+      background: var(--panel-bg); border: 1px solid var(--panel-border);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border-radius: 16px; overflow: hidden; box-shadow: var(--shadow);
+    }
+    .bags-popover.open { display: flex; }
+    .bags-summary {
+      padding: 11px 14px; border-bottom: 1px solid var(--item-border);
+      font-size: 0.8rem; color: var(--text-muted); display: flex; flex-direction: column; gap: 6px;
+    }
+    .bags-summary-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .bags-bar-track {
+      height: 6px; border-radius: 999px; background: var(--item-bg); overflow: hidden;
+    }
+    .bags-bar-fill { height: 100%; border-radius: 999px; background: #3dd68c; transition: width 0.25s ease; }
+    .bags-bar-fill.warn { background: #f0b429; }
+    .bags-bar-fill.full { background: #ff5c5c; }
+    .bags-list { overflow-y: auto; padding: 8px 12px 12px; flex: 1; -webkit-overflow-scrolling: touch; }
+    .bag-item-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      padding: 7px 10px; margin-bottom: 5px; border-radius: 9px;
+      background: var(--item-bg); border: 1px solid var(--item-border);
+      font-size: 0.81rem;
+    }
+    .bag-item-name {
+      flex: 1; min-width: 0; font-weight: 600; line-height: 1.32;
+      word-break: break-word;
+    }
+    .bag-item-price {
+      flex-shrink: 0; white-space: nowrap;
+      font-variant-numeric: tabular-nums; font-size: 0.76rem; font-weight: 700;
+      color: var(--text-muted); padding: 2px 7px; border-radius: 6px;
+      background: rgba(255, 255, 255, 0.04);
+    }
+    .about-btn {
+      position: fixed; top: max(12px, env(safe-area-inset-top)); right: 14px;
+      z-index: 1000; width: 42px; height: 42px; border-radius: 13px;
+      border: 1px solid var(--panel-border);
+      background: var(--panel-bg); color: var(--accent);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      font-size: 1.05rem; font-weight: 800; cursor: pointer;
+      display: grid; place-items: center; box-shadow: var(--shadow);
+      transition: transform 0.12s ease, opacity 0.22s ease;
+    }
+    .about-btn:active { transform: scale(0.93); }
+    .about-backdrop {
+      position: fixed; inset: 0; z-index: 2200;
+      display: none; place-items: center; padding: 20px;
+      background: rgba(6, 9, 14, 0.62);
+      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    }
+    .about-backdrop.open { display: grid; }
+    .about-card {
+      width: min(390px, 92vw); padding: 24px 22px 20px; border-radius: 20px;
+      background: var(--panel-bg); border: 1px solid var(--panel-border);
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.62);
+      color: var(--text-main); text-align: center; position: relative;
+    }
+    .about-close {
+      position: absolute; top: 12px; right: 12px;
+      width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--item-border);
+      background: var(--item-bg); color: var(--text-muted);
+      font-size: 0.85rem; font-weight: 800; cursor: pointer;
+      display: grid; place-items: center;
+    }
+    .about-logo {
+      width: 72px; height: 72px; border-radius: 18px;
+      border: 1.5px solid var(--panel-border);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      margin-bottom: 10px;
+    }
+    .about-title { margin: 0; font-size: 1.25rem; font-weight: 800; color: var(--accent); }
+    .about-ver {
+      display: inline-block; margin-top: 5px; padding: 2px 9px; border-radius: 999px;
+      font-size: 0.72rem; font-weight: 700;
+      background: rgba(200, 164, 93, 0.18); border: 1px solid rgba(200, 164, 93, 0.4);
+      color: var(--accent);
+    }
+    .about-desc {
+      margin: 12px 0; font-size: 0.83rem; line-height: 1.48; color: var(--text-muted);
+    }
+    .about-box {
+      text-align: left; padding: 10px 12px; border-radius: 12px;
+      background: var(--item-bg); border: 1px solid var(--item-border);
+      font-size: 0.77rem; line-height: 1.55; color: var(--text-main);
+      margin-top: 10px;
+    }
+    .about-box code {
+      padding: 1px 5px; border-radius: 5px;
+      background: rgba(200, 164, 93, 0.16); color: var(--accent); font-size: 0.75rem;
+    }
+    .about-footer {
+      margin-top: 14px; font-size: 0.75rem; color: var(--text-muted);
+      display: flex; flex-direction: column; gap: 4px; align-items: center;
+    }
+    .about-mail { color: #7ecbff; text-decoration: none; font-weight: 600; }
+    body.theme-parchment .about-mail { color: #1b5ea8; }
+    .item-q0 { color: #9d9d9d; }
+    .item-q1 { color: var(--text-main); }
+    .item-q2 { color: #48d46c; }
+    .item-q3 { color: #5ca8ff; }
+    .item-q4 { color: #c874ff; }
+    .item-q5 { color: #ff9a3c; }
+    body.cinema-mode .bags-popover { opacity: 0; pointer-events: none; }
+
+    .preview-banner {
+      position: fixed;
+      top: calc(max(12px, env(safe-area-inset-top)) + 58px);
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 1020;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 8px 6px 14px;
+      border-radius: 999px;
+      background: rgba(26, 20, 12, 0.94);
+      border: 1px solid rgba(243, 215, 150, 0.65);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: var(--shadow);
+      color: #f7e2b2;
+      font-size: 0.82rem;
+      font-weight: 600;
+      max-width: 92vw;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    body.theme-parchment .preview-banner {
+      background: rgba(245, 234, 206, 0.96);
+      border-color: rgba(122, 86, 40, 0.7);
+      color: #4a2d0d;
+    }
+    .preview-banner.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0);
+    }
+    .preview-back-btn {
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(243, 215, 150, 0.75);
+      background: #c8a45d;
+      color: #111;
+      font-weight: 700;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+    .preview-back-btn:active { transform: scale(0.95); }
+    .preview-secondary-btn {
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(126, 203, 255, 0.55);
+      background: rgba(126, 203, 255, 0.16);
+      color: #bce4ff;
+      font-weight: 700;
+      font-size: 0.76rem;
+      cursor: pointer;
+    }
+    body.theme-parchment .preview-secondary-btn {
+      border-color: rgba(84, 114, 156, 0.6);
+      background: rgba(84, 114, 156, 0.14);
+      color: #1f4473;
+    }
+    .preview-secondary-btn:active { transform: scale(0.95); }
+    .quest-pin-tag.remote { color: #7ecbff; }
+
+    /* Grupos de misiones por zona */
+    .quest-group { margin-bottom: 10px; }
+    .quest-group-header {
+      display: flex; align-items: center; gap: 6px;
+      padding: 6px 9px; margin-bottom: 6px; border-radius: 9px;
+      background: rgba(200, 164, 93, 0.12);
+      border: 1px solid rgba(200, 164, 93, 0.28);
+      color: var(--accent); font-size: 0.78rem; font-weight: 700;
+      cursor: pointer;
+    }
+    .quest-group-header.current-zone {
+      background: rgba(61, 214, 140, 0.13);
+      border-color: rgba(61, 214, 140, 0.36);
+    }
+    .quest-group-caret {
+      font-size: 0.7rem; opacity: 0.8; width: 12px; text-align: center;
+      transition: transform 0.15s ease;
+    }
+    .quest-group.collapsed .quest-group-caret { transform: rotate(-90deg); }
+    .quest-group.collapsed .quest-group-body { display: none; }
+    .quest-group-count {
+      font-size: 0.7rem; padding: 1px 6px; border-radius: 999px;
+      background: var(--item-bg); color: var(--text-muted); font-weight: 700;
+    }
+    .quest-group-map-btn {
+      margin-left: auto; padding: 2px 7px; border-radius: 7px;
+      border: 1px solid rgba(126, 203, 255, 0.45);
+      background: rgba(126, 203, 255, 0.14); color: #7ecbff;
+      font-size: 0.68rem; font-weight: 700; cursor: pointer;
+    }
+    body.theme-parchment .quest-group-map-btn {
+      border-color: rgba(45, 95, 160, 0.45);
+      background: rgba(45, 95, 160, 0.12); color: #204d87;
+    }
+
+    .zone-link-chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 5px 10px; border-radius: 999px;
+      background: rgba(14, 18, 26, 0.84);
+      border: 1px solid rgba(200, 164, 93, 0.62);
+      color: #f7e2b2; font-size: 0.74rem; font-weight: 700;
+      white-space: nowrap; cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    body.theme-parchment .zone-link-chip {
+      background: rgba(242, 232, 208, 0.92);
+      border-color: rgba(122, 86, 40, 0.7);
+      color: #4a2d0d;
+    }
+    .zone-link-chip:active { transform: scale(0.94); background: rgba(200, 164, 93, 0.35); }
+    .zone-link-chip.continent {
+      background: rgba(24, 34, 52, 0.88);
+      border-color: rgba(126, 203, 255, 0.65);
+      color: #bce4ff;
+      padding: 6px 13px; font-size: 0.82rem;
+    }
+    .zone-link-chip.has-player {
+      border-color: #5ec2ff;
+      box-shadow: 0 0 12px rgba(94, 194, 255, 0.55);
+    }
+    .zone-link-arrow {
+      width: 12px; height: 12px; flex-shrink: 0; display: inline-block;
+    }
+    .zone-link-qbadge {
+      padding: 1px 6px; border-radius: 999px;
+      background: #c8a45d; color: #111; font-size: 0.68rem; font-weight: 800;
+    }
+    .zone-link-pdot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: #5ec2ff; box-shadow: 0 0 7px #5ec2ff; flex-shrink: 0;
+    }
+    body.cinema-mode .zone-link-chip { opacity: 0; pointer-events: none; }
+
+    /* Barra GPS activa y barra de reconexion inteligente */
+    .gps-bar {
+      position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom));
+      transform: translate(-50%, 16px); z-index: 1030;
+      display: flex; align-items: center; gap: 9px;
+      padding: 7px 10px 7px 14px; border-radius: 999px;
+      background: rgba(14, 22, 34, 0.92);
+      border: 1px solid rgba(94, 194, 255, 0.65);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      box-shadow: var(--shadow); color: #e9f6ff;
+      font-size: 0.8rem; font-weight: 600; max-width: 90vw; white-space: nowrap;
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    body.theme-parchment .gps-bar {
+      background: rgba(242, 232, 208, 0.96); border-color: rgba(45, 95, 160, 0.65);
+      color: #1f395c;
+    }
+    .gps-bar.visible { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+    .gps-dist { color: #5ec2ff; font-variant-numeric: tabular-nums; font-weight: 800; }
+    body.theme-parchment .gps-dist { color: #1b5ea8; }
+    .gps-clear-btn {
+      width: 24px; height: 24px; border-radius: 50%; border: none;
+      background: rgba(255, 255, 255, 0.12); color: inherit;
+      font-size: 0.78rem; font-weight: 800; cursor: pointer;
+      display: grid; place-items: center;
+    }
+
+    .reconnect-bar {
+      position: fixed; left: 50%; top: calc(max(12px, env(safe-area-inset-top)) + 58px);
+      transform: translate(-50%, -10px); z-index: 1250;
+      display: flex; align-items: center; gap: 10px;
+      padding: 7px 10px 7px 14px; border-radius: 999px;
+      background: rgba(48, 16, 18, 0.94); border: 1px solid rgba(255, 102, 102, 0.65);
+      color: #ffd5d5; font-size: 0.8rem; font-weight: 600;
+      box-shadow: var(--shadow); white-space: nowrap;
+      opacity: 0; pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .reconnect-bar.visible { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+    .reconnect-btn {
+      padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(255, 130, 130, 0.75);
+      background: #e55353; color: #fff; font-weight: 700; font-size: 0.75rem; cursor: pointer;
+    }
+
+    /* Iconos de Capa de Transporte (Zepelines, Barcos, Vuelos) */
+    .transport-pin {
+      width: 26px; height: 26px; border-radius: 50%;
+      display: grid; place-items: center;
+      border: 2px solid #ffffff;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.6);
+    }
+    .transport-pin.zeppelin { background: #b83232; color: #ffe7a3; border-color: #ffd275; }
+    .transport-pin.boat { background: #1e6fa8; color: #e2f6ff; border-color: #9be2ff; }
+    .transport-pin.flight-horde { width: 22px; height: 22px; background: #8f2323; color: #ffd9a8; border-color: #ff9c7a; }
+    .transport-pin.flight-alliance { width: 22px; height: 22px; background: #1f4f9c; color: #d8ecff; border-color: #8cc2ff; }
+    .transport-pin.flight-neutral { width: 22px; height: 22px; background: #4a5568; color: #f7e2b2; border-color: #e6c675; }
+
+    /* Iconos de Servicios: Reparar (forjita/yunque), Instructores de clase y profesion */
+    .service-pin {
+      width: 22px; height: 22px; border-radius: 50%;
+      display: grid; place-items: center;
+      border: 2px solid #ffffff;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.6);
+    }
+    .service-pin.repair {
+      width: 24px; height: 24px;
+      background: #b55414; color: #ffe7b8; border-color: #ffbf69;
+    }
+    .service-pin.class-trainer {
+      background: #4b3996; color: #e8e0ff; border-color: #b7a3ff;
+    }
+    .service-pin.class-trainer.my-class {
+      width: 26px; height: 26px;
+      background: #6642cc; color: #fff4b8; border-color: #ffd56b;
+      box-shadow: 0 0 13px rgba(255, 213, 107, 0.85);
+    }
+    .service-pin.prof-trainer {
+      background: #177864; color: #d9fff5; border-color: #6ce3c6;
+    }
+    .service-pin.mailbox {
+      width: 23px; height: 23px;
+      background: #2c6e91; color: #fff4c4; border-color: #ffd875;
+    }
+    .service-pin.auction {
+      width: 25px; height: 25px;
+      background: #9c6a12; color: #fff6c9; border-color: #ffe07a;
+      box-shadow: 0 0 11px rgba(255, 214, 102, 0.65);
+    }
+
+    .quest-panel {
+      position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 64px);
+      left: 12px; bottom: max(16px, env(safe-area-inset-bottom)); width: 320px;
+      z-index: 1000; display: flex; flex-direction: column;
+      background: var(--panel-bg);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--panel-border);
+      border-radius: 16px; overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+    .quest-panel.hidden { transform: translateX(-350px); }
+
+    .panel-header {
+      padding: 11px 14px; font-weight: 700; font-size: 0.93rem;
+      border-bottom: 1px solid var(--item-border);
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      color: var(--accent);
+    }
+    .map-status-pill {
+      font-size: 0.68rem; padding: 2px 7px; border-radius: 999px; font-weight: 600;
+      background: var(--item-bg); border: 1px solid var(--item-border);
+      color: var(--text-muted);
+    }
+    .map-status-pill.img-ok {
+      background: rgba(61, 214, 140, 0.18); border-color: rgba(61, 214, 140, 0.45);
+      color: #3dd68c;
+    }
+
+    .search-wrap { padding: 8px 10px 4px; }
+    .search-input {
+      width: 100%; padding: 8px 11px; border-radius: 10px;
+      border: 1px solid var(--item-border); background: var(--item-bg);
+      color: var(--text-main); font-size: 0.85rem; outline: none;
+      -webkit-user-select: text; user-select: text;
+    }
+    .search-input:focus { border-color: var(--accent-strong); }
+
+    .filter-pills {
+      display: flex; flex-wrap: wrap; gap: 5px; padding: 4px 10px 6px;
+    }
+    .filter-pill {
+      flex: 1 1 auto; padding: 5px 7px; border-radius: 8px;
+      border: 1px solid var(--item-border); background: var(--item-bg);
+      color: var(--text-muted); font-size: 0.71rem; font-weight: 600;
+      cursor: pointer; white-space: nowrap; text-align: center;
+    }
+    .filter-pill.active {
+      background: rgba(200, 164, 93, 0.24); border-color: var(--accent-strong);
+      color: var(--accent);
+    }
+
+    .quest-list { overflow-y: auto; padding: 6px 10px 12px; flex: 1; -webkit-overflow-scrolling: touch; }
+    .quest-item {
+      padding: 10px 11px; margin-bottom: 8px; border-radius: 11px;
+      background: var(--item-bg); border: 1px solid var(--item-border);
+      cursor: pointer; transition: background 0.15s ease;
+    }
+    .quest-item:active { background: rgba(200, 164, 93, 0.22); }
+    .quest-name { font-weight: 600; font-size: 0.88rem; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .quest-badge {
+      font-size: 0.7rem; padding: 2px 6px; border-radius: 6px; font-weight: 700;
+      background: var(--diff-yellow-bg); color: var(--diff-yellow-fg);
+    }
+    .quest-badge.diff-gray { background: var(--diff-gray-bg); color: var(--diff-gray-fg); }
+    .quest-badge.diff-green { background: var(--diff-green-bg); color: var(--diff-green-fg); }
+    .quest-badge.diff-yellow { background: var(--diff-yellow-bg); color: var(--diff-yellow-fg); }
+    .quest-badge.diff-orange { background: var(--diff-orange-bg); color: var(--diff-orange-fg); }
+    .quest-badge.diff-red { background: var(--diff-red-bg); color: var(--diff-red-fg); }
+    .quest-badge.done { background: rgba(61, 214, 140, 0.24); color: #24a868; }
+    .quest-title-gray { color: var(--diff-gray-fg); opacity: 0.85; }
+    .quest-zone-tag { font-size: 0.69rem; color: var(--text-muted); opacity: 0.85; margin-bottom: 3px; }
+    .quest-pin-tag { font-size: 0.7rem; color: var(--accent); margin-left: auto; font-weight: 600; }
+    .quest-obj { font-size: 0.79rem; color: var(--text-muted); margin-top: 2px; line-height: 1.35; }
+    .quest-obj.done { text-decoration: line-through; opacity: 0.55; }
+
+    .demo-bar {
+      padding: 8px 10px; border-top: 1px solid var(--item-border);
+      display: none; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 0.78rem; color: var(--text-muted);
+    }
+    .demo-bar.visible { display: flex; }
+    .demo-btn {
+      padding: 5px 10px; border-radius: 8px; border: 1px solid var(--panel-border);
+      background: rgba(200, 164, 93, 0.18); color: var(--accent);
+      font-weight: 600; cursor: pointer; font-size: 0.78rem;
+    }
+
+    .controls {
+      position: fixed; right: 14px; bottom: max(20px, env(safe-area-inset-bottom)); z-index: 1000;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .btn {
+      width: 48px; height: 48px; border-radius: 14px; border: 1px solid var(--panel-border);
+      background: var(--panel-bg); color: var(--accent);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      font-size: 1.15rem; cursor: pointer; display: grid; place-items: center;
+      box-shadow: var(--shadow); transition: transform 0.12s ease, background 0.15s ease;
+    }
+    .btn.active { background: var(--accent-strong); color: #111; }
+    .btn:active { transform: scale(0.93); }
+
+    .layers-popover {
+      position: fixed; right: 72px; bottom: max(20px, env(safe-area-inset-bottom)); z-index: 1050;
+      width: 248px; padding: 12px 14px; border-radius: 16px;
+      background: var(--panel-bg); border: 1px solid var(--panel-border);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      box-shadow: var(--shadow);
+      display: none; flex-direction: column; gap: 8px;
+    }
+    .layers-popover.open { display: flex; }
+    .layers-title {
+      font-size: 0.82rem; font-weight: 700; color: var(--accent);
+      padding-bottom: 6px; border-bottom: 1px solid var(--item-border);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .layer-row {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 0.82rem; color: var(--text-main); cursor: pointer; padding: 2px 0;
+    }
+    .layer-row input[type="checkbox"] {
+      width: 18px; height: 18px; accent-color: #c8a45d; cursor: pointer;
+    }
+    .layer-actions {
+      display: flex; gap: 6px; margin-top: 4px; padding-top: 8px;
+      border-top: 1px solid var(--item-border);
+    }
+    .layer-mini-btn {
+      flex: 1; padding: 6px 8px; border-radius: 8px;
+      border: 1px solid var(--item-border); background: var(--item-bg);
+      color: var(--text-main); font-size: 0.72rem; font-weight: 600; cursor: pointer;
+    }
+    .layer-mini-btn:active { background: rgba(200, 164, 93, 0.22); }
+    .pin-hint {
+      font-size: 0.7rem; color: var(--text-muted); line-height: 1.35;
+      padding-top: 4px;
+    }
+
+    .toast {
+      position: fixed; left: 50%; bottom: max(22px, env(safe-area-inset-bottom));
+      transform: translate(-50%, 16px); z-index: 1300;
+      padding: 8px 14px; border-radius: 999px;
+      background: var(--panel-bg); border: 1px solid var(--panel-border);
+      color: var(--accent); font-size: 0.8rem; font-weight: 600;
+      box-shadow: var(--shadow); opacity: 0; pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    /* Splash Screen inicial y pantalla de Sesion cerrada */
+    .splash-overlay, .closed-overlay {
+      position: fixed; inset: 0; z-index: 2500;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+      background: radial-gradient(circle at center, #1b2436 0%, #0a0d13 100%);
+      color: #f0eadc; text-align: center; padding: 24px;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+    .splash-overlay.fade-out { opacity: 0; visibility: hidden; pointer-events: none; }
+    .closed-overlay { z-index: 2400; opacity: 0; visibility: hidden; pointer-events: none; }
+    .closed-overlay.visible { opacity: 1; visibility: visible; pointer-events: auto; }
+    .splash-logo {
+      width: 112px; height: 112px; border-radius: 26px;
+      border: 2px solid rgba(200, 164, 93, 0.72);
+      box-shadow: 0 0 42px rgba(94, 194, 255, 0.28), 0 18px 42px rgba(0, 0, 0, 0.65);
+      animation: splashPop 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes splashPop {
+      0% { transform: scale(0.84); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .splash-title {
+      font-size: 1.55rem; font-weight: 800; letter-spacing: 0.02em; color: #f3d796;
+      margin: 4px 0 0;
+    }
+    .splash-sub { font-size: 0.85rem; color: #9eb0c7; margin: 0; }
+    .splash-bar-wrap {
+      width: 180px; height: 4px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08); overflow: hidden; margin-top: 6px;
+    }
+    .splash-bar {
+      height: 100%; width: 35%; border-radius: 999px;
+      background: linear-gradient(90deg, #c8a45d, #5ec2ff);
+      animation: splashLoad 1.1s ease-in-out infinite;
+    }
+    @keyframes splashLoad {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(320%); }
+    }
+    .closed-btn {
+      margin-top: 8px; padding: 10px 22px; border-radius: 999px;
+      border: 1px solid rgba(200, 164, 93, 0.7);
+      background: #c8a45d; color: #111; font-weight: 800; font-size: 0.88rem; cursor: pointer;
+    }
+    .closed-btn:active { transform: scale(0.96); }
+    .btn.danger-btn:hover, .btn.danger-btn:active { border-color: rgba(255, 102, 102, 0.7); color: #ff7b7b; }
+
+    .grid-coord-label {
+      font-size: 10px; font-weight: 700; color: var(--grid-label);
+      font-variant-numeric: tabular-nums; pointer-events: none;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+    }
+
+    .player-arrow {
+      width: 32px; height: 32px;
+      filter: drop-shadow(0 0 8px rgba(94, 194, 255, 0.95));
+      will-change: transform;
+    }
+    .quest-pin {
+      width: 28px; height: 28px; border-radius: 50%;
+      background: #c8a45d; color: #111; font-weight: 900;
+      display: grid; place-items: center; font-size: 15px;
+      border: 2px solid #fff5d6;
+      box-shadow: 0 0 14px rgba(200, 164, 93, 0.85);
+    }
+    .quest-pin.done { background: #3dd68c; border-color: #e4fff1; box-shadow: 0 0 14px rgba(61, 214, 140, 0.85); }
+
+    .custom-pin {
+      width: 26px; height: 26px; border-radius: 50% 50% 50% 0;
+      transform: rotate(-45deg);
+      background: #c85aff; border: 2px solid #ffeaff;
+      box-shadow: 0 0 14px rgba(200, 90, 255, 0.85);
+      display: grid; place-items: center;
+    }
+    .custom-pin-dot {
+      width: 8px; height: 8px; border-radius: 50%; background: #ffffff;
+    }
+
+    .party-pin {
+      width: 14px; height: 14px; border-radius: 50%;
+      background: #53d6ff; border: 2px solid #ffffff;
+      box-shadow: 0 0 8px rgba(83, 214, 255, 0.9);
+    }
+
+    .leaflet-popup-content-wrapper {
+      background: #141923; color: #f0eadc; border: 1px solid rgba(200, 164, 93, 0.55);
+      border-radius: 12px;
+    }
+    .leaflet-popup-tip { background: #141923; }
+    .popup-btn-row { display: flex; gap: 6px; margin-top: 8px; }
+    .popup-btn {
+      padding: 4px 8px; border-radius: 7px; border: 1px solid rgba(200, 164, 93, 0.45);
+      background: rgba(200, 164, 93, 0.16); color: #f3d796;
+      font-size: 0.74rem; font-weight: 600; cursor: pointer;
+    }
+    .popup-btn.danger {
+      border-color: rgba(255, 92, 92, 0.5);
+      background: rgba(255, 92, 92, 0.16); color: #ff7b7b;
+    }
+
+    .mobile-backdrop {
+      position: fixed; inset: 0; z-index: 1090;
+      background: rgba(6, 9, 14, 0.58);
+      backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+      display: none;
+    }
+    .mobile-backdrop.open { display: block; }
+
+    .mobile-dock {
+      display: none;
+      position: fixed; left: 12px; bottom: max(16px, env(safe-area-inset-bottom));
+      z-index: 1010; align-items: center; gap: 8px;
+    }
+    .mobile-dock-btn {
+      display: inline-flex; align-items: center; gap: 7px;
+      height: 44px; padding: 0 13px; border-radius: 14px;
+      border: 1px solid var(--panel-border);
+      background: var(--panel-bg); color: var(--accent);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      box-shadow: var(--shadow); cursor: pointer;
+      font-size: 0.83rem; font-weight: 700; white-space: nowrap;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    .mobile-dock-btn:active { transform: scale(0.95); }
+    .mobile-dock-btn.active { background: var(--accent-strong); color: #111; }
+    .mobile-dock-btn.warn { border-color: rgba(240, 180, 41, 0.7); color: #f5c34b; }
+    .mobile-dock-btn.full { border-color: rgba(255, 92, 92, 0.75); color: #ff7b7b; }
+    .mobile-dock-badge {
+      padding: 1px 7px; border-radius: 999px;
+      background: rgba(200, 164, 93, 0.22); color: var(--accent);
+      font-size: 0.73rem; font-weight: 800; font-variant-numeric: tabular-nums;
+    }
+    .mobile-dock-btn.active .mobile-dock-badge {
+      background: rgba(0, 0, 0, 0.2); color: #111;
+    }
+    .panel-header-right { display: flex; align-items: center; gap: 7px; }
+    .panel-close-btn { display: none; }
+
+    @media (max-width: 768px) {
+      .topbar {
+        left: 12px; right: 62px; transform: none; max-width: none;
+        padding: 7px 12px; gap: 8px; justify-content: space-between;
+      }
+      .topbar .live-badge, .topbar .bag-pill { display: none; }
+      .zone-title { font-size: 0.88rem; }
+      .subzone { font-size: 0.68rem; }
+      .coords { font-size: 0.78rem; padding: 3px 7px; }
+      .about-btn { width: 38px; height: 38px; top: max(12px, env(safe-area-inset-top)); right: 12px; }
+
+      .mobile-dock { display: flex; }
+      #btnTogglePanel { display: none; }
+      .panel-close-btn { display: grid; }
+
+      .controls { right: 12px; bottom: max(16px, env(safe-area-inset-bottom)); gap: 7px; }
+      .btn { width: 42px; height: 42px; border-radius: 12px; font-size: 1.02rem; }
+
+      .quest-panel {
+        left: 12px; right: 12px; width: auto;
+        top: max(14px, env(safe-area-inset-top));
+        bottom: max(14px, env(safe-area-inset-bottom));
+        height: auto; max-height: calc(100dvh - 28px);
+        z-index: 1120; border-radius: 18px;
+        transition: opacity 0.2s ease, transform 0.2s ease;
+      }
+      .quest-panel.hidden {
+        opacity: 0; pointer-events: none;
+        transform: translateY(24px) scale(0.97);
+      }
+
+      .bags-popover {
+        left: 12px; right: 12px; width: auto;
+        top: max(14px, env(safe-area-inset-top));
+        bottom: max(14px, env(safe-area-inset-bottom));
+        max-height: calc(100dvh - 28px);
+        z-index: 1120; border-radius: 18px;
+      }
+
+      .gps-bar {
+        top: calc(max(12px, env(safe-area-inset-top)) + 56px);
+        bottom: auto; max-width: calc(100vw - 24px);
+      }
+      .preview-banner {
+        top: calc(max(12px, env(safe-area-inset-top)) + 56px);
+        max-width: calc(100vw - 24px); font-size: 0.76rem;
+      }
+      .layers-popover {
+        right: 62px; bottom: max(16px, env(safe-area-inset-bottom));
+        width: min(240px, calc(100vw - 78px)); max-height: 68vh; overflow-y: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="splashOverlay" class="splash-overlay">
+    <img src="/icon-512.png" alt="AzerothCompass" class="splash-logo" />
+    <h1 class="splash-title">AzerothCompass</h1>
+    <p class="splash-sub" id="splashStatus">Iniciando mapa en vivo · WoW: Forever</p>
+    <div class="splash-bar-wrap"><div class="splash-bar"></div></div>
+    <p style="font-size:0.72rem; color:#6d7d94; margin-top:14px;">© 2026 Ghost</p>
+  </div>
+
+  <div id="closedOverlay" class="closed-overlay">
+    <img src="/icon-512.png" alt="AzerothCompass" class="splash-logo" style="width:92px;height:92px;" />
+    <h2 class="splash-title" style="font-size:1.3rem;">Sesión en vivo cerrada</h2>
+    <p class="splash-sub">Conexión desconectada correctamente. Ya puedes cerrar esta pestaña o ventana.</p>
+    <button id="btnResumeSession" class="closed-btn">Volver a conectar</button>
+    <p style="font-size:0.72rem; color:#6d7d94; margin-top:10px;">AzerothCompass · © 2026 Ghost · WoW: Forever</p>
+  </div>
+
+  <div class="topbar ui-chrome">
+    <span id="statusDot" class="dot"></span>
+    <div class="zone-wrap">
+      <span id="zoneTitle" class="zone-title">Conectando al PC...</span>
+      <span id="subZoneText" class="subzone">Esperando puente local</span>
+    </div>
+    <span id="liveBadge" class="live-badge">Conectando</span>
+    <button id="bagPill" class="bag-pill" title="Ver espacio y contenido de bolsas (solo lectura)">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 8h12l1 12H5L6 8z"></path>
+        <path d="M9 8V6a3 3 0 0 1 6 0v2"></path>
+      </svg>
+      <span id="bagPillText">--</span>
+    </button>
+    <span id="coordsText" class="coords">-- , --</span>
+  </div>
+
+  <div id="mobileModalBackdrop" class="mobile-backdrop"></div>
+
+  <div id="bagsPopover" class="bags-popover ui-chrome">
+    <div class="panel-header">
+      <span>Bolsas (Solo lectura)</span>
+      <button id="btnCloseBags" class="gps-clear-btn" title="Cerrar">✕</button>
+    </div>
+    <div class="bags-summary">
+      <div class="bags-summary-row">
+        <span id="bagsFreeLabel">Espacio libre: --</span>
+        <span id="bagsMoneyLabel" style="color:var(--accent); font-weight:700;">--</span>
+      </div>
+      <div class="bags-bar-track"><div id="bagsBarFill" class="bags-bar-fill" style="width:0%;"></div></div>
+      <div class="bags-summary-row" style="font-size:0.72rem;">
+        <span id="bagsJunkLabel">Grises vendibles: --</span>
+        <span style="opacity:0.75;">/ac r actualiza</span>
+      </div>
+    </div>
+    <div class="search-wrap">
+      <input id="bagSearch" class="search-input" type="search" placeholder="Buscar en tus bolsas..." />
+    </div>
+    <div id="bagsList" class="bags-list"></div>
+  </div>
+
+  <div id="previewBanner" class="preview-banner ui-chrome">
+    <span id="previewBannerText">Viendo mapa</span>
+    <button id="btnPreviewUp" class="preview-secondary-btn" style="display:none;">Ver Azeroth</button>
+    <button id="btnExitPreview" class="preview-back-btn">Volver al mapa real</button>
+  </div>
+
+  <div id="reconnectBar" class="reconnect-bar">
+    <span id="reconnectText">Sin conexión al PC</span>
+    <button id="btnForceReconnect" class="reconnect-btn">Reconectar</button>
+  </div>
+
+  <div id="gpsBar" class="gps-bar ui-chrome">
+    <span id="gpsArrowSlot"></span>
+    <span id="gpsLabel">GPS</span>
+    <span id="gpsDist" class="gps-dist">--</span>
+    <button id="btnClearGps" class="gps-clear-btn" title="Quitar ruta GPS">✕</button>
+  </div>
+
+  <aside id="questPanel" class="quest-panel ui-chrome">
+    <div class="panel-header">
+      <span>Misiones (<span id="questCount">0</span>)</span>
+      <div class="panel-header-right">
+        <span id="mapStatusPill" class="map-status-pill">ID: --</span>
+        <button id="btnCloseQuests" class="gps-clear-btn panel-close-btn" title="Cerrar misiones">✕</button>
+      </div>
+    </div>
+    <div class="search-wrap">
+      <input id="questSearch" class="search-input" type="search" placeholder="Filtrar misiones o zona..." />
+    </div>
+    <div class="filter-pills" id="questFilterPills">
+      <button class="filter-pill active" data-filter="all">Todas</button>
+      <button class="filter-pill" data-filter="zone">Esta zona</button>
+      <button class="filter-pill" data-filter="active">Activas</button>
+      <button class="filter-pill" data-filter="done">Listas</button>
+      <button class="filter-pill" data-filter="class">Clase</button>
+      <button class="filter-pill" data-filter="seasonal">Estacional</button>
+    </div>
+    <div id="questList" class="quest-list"></div>
+    <div id="demoBar" class="demo-bar">
+      <span>Modo Demo activo</span>
+      <button id="btnSimMove" class="demo-btn">Simular ruta</button>
+    </div>
+  </aside>
+
+  <div id="layersPopover" class="layers-popover ui-chrome">
+    <div class="layers-title">
+      <span>Capas del mapa</span>
+      <span id="customPinCount" style="font-size:0.72rem; opacity:0.8;">0 pines</span>
+    </div>
+    <label class="layer-row"><span>Misiones activas (!)</span><input type="checkbox" id="chkActiveQuests" checked /></label>
+    <label class="layer-row"><span>Misiones listas (?)</span><input type="checkbox" id="chkDoneQuests" checked /></label>
+    <label class="layer-row"><span>Grupo</span><input type="checkbox" id="chkParty" checked /></label>
+    <label class="layer-row"><span>Pines propios</span><input type="checkbox" id="chkCustomPins" checked /></label>
+    <label class="layer-row"><span>Transporte y vuelos</span><input type="checkbox" id="chkTransport" checked /></label>
+    <label class="layer-row"><span>Reparar / Vender (yunque)</span><input type="checkbox" id="chkRepair" checked /></label>
+    <label class="layer-row"><span>Correo y Subastas</span><input type="checkbox" id="chkMailAuction" checked /></label>
+    <label class="layer-row"><span>Instructores de clase</span><input type="checkbox" id="chkClassTrainers" checked /></label>
+    <label class="layer-row"><span>Instructores de profesión</span><input type="checkbox" id="chkProfTrainers" checked /></label>
+    <label class="layer-row"><span>Enlaces entre zonas</span><input type="checkbox" id="chkZoneLinks" checked /></label>
+    <label class="layer-row"><span>Rastro recorrido</span><input type="checkbox" id="chkTrail" /></label>
+    <label class="layer-row"><span>Grilla cartográfica</span><input type="checkbox" id="chkGrid" checked /></label>
+    <div class="layer-actions">
+      <button class="layer-mini-btn" id="btnClearTrail">Limpiar rastro</button>
+      <button class="layer-mini-btn" id="btnRefreshMaps">Recargar mapa</button>
+    </div>
+    <div class="pin-hint">Mantén presionado el mapa (o clic derecho) para dejar una marca propia con distancia a tu personaje.</div>
+  </div>
+
+  <div class="mobile-dock ui-chrome">
+    <button id="btnMobileQuests" class="mobile-dock-btn" title="Abrir lista de misiones">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path>
+        <rect x="9" y="3" width="6" height="4" rx="1"></rect>
+        <path d="M9 12h6M9 16h4"></path>
+      </svg>
+      <span>Misiones</span>
+      <span id="mobileQuestBadge" class="mobile-dock-badge">0</span>
+    </button>
+    <button id="btnMobileBags" class="mobile-dock-btn" title="Ver espacio y contenido de bolsas">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 8h12l1 12H5L6 8z"></path>
+        <path d="M9 8V6a3 3 0 0 1 6 0v2"></path>
+      </svg>
+      <span>Bolsas</span>
+      <span id="mobileBagBadge" class="mobile-dock-badge">--</span>
+    </button>
+  </div>
+
+  <div class="controls ui-chrome">
+    <button class="btn" id="btnTogglePanel" title="Mostrar/Ocultar misiones">☰</button>
+    <button class="btn active" id="btnFollow" title="Seguir personaje (GPS)">◎</button>
+    <button class="btn" id="btnWorldZoom" title="Ver mapa de Continente / Azeroth">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9"></circle>
+        <path d="M3.6 9h16.8M3.6 15h16.8M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"></path>
+      </svg>
+    </button>
+    <button class="btn" id="btnLayers" title="Capas y filtros">◫</button>
+    <button class="btn" id="btnCinema" title="Modo Cine (ocultar interfaz)">⛶</button>
+    <button class="btn" id="btnTheme" title="Cambiar tema Oscuro / Pergamino">◐</button>
+    <button class="btn danger-btn" id="btnCloseSession" title="Cerrar sesión en vivo">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
+        <line x1="12" y1="2" x2="12" y2="12"></line>
+      </svg>
+    </button>
+  </div>
+
+  <button id="btnAbout" class="about-btn ui-chrome" title="Acerca de AzerothCompass">?</button>
+
+  <div id="aboutModal" class="about-backdrop">
+    <div class="about-card">
+      <button id="btnCloseAbout" class="about-close" title="Cerrar">✕</button>
+      <img src="/icon-192.png" alt="AzerothCompass" class="about-logo" />
+      <h2 class="about-title">AzerothCompass</h2>
+      <span class="about-ver">v1.0.0 · WoW: Forever</span>
+      <p class="about-desc">
+        Mapa táctil interactivo en tiempo real pensado para <b>iPad, celular y segundo monitor</b>.
+        100 % solo lectura, sin captura de video y con impacto casi nulo en los FPS.
+      </p>
+      <div class="about-box">
+        <div><b>Comandos en WoW (alias /ac o /atm):</b></div>
+        <div><code>/ac</code> — Ver zona, coordenadas y estado</div>
+        <div><code>/ac connect</code> — Abrir guía de conexión y puerto</div>
+        <div><code>/ac r</code> — Sincronizar misiones y bolsas</div>
+        <div><code>/ac junk on|off</code> — Auto-venta de grises</div>
+        <div><code>/ac pixel calibrate</code> — Calibrar tiempo real</div>
+      </div>
+      <div class="about-footer">
+        <span>Desarrollado por <b>Ghost</b> · © 2026</span>
+        <a class="about-mail" href="mailto:ghost.swengineer@proton.me">ghost.swengineer@proton.me</a>
+        <a class="about-mail" href="/qr" target="_blank" rel="noopener" style="font-size:0.72rem; opacity:0.85;">Abrir página de código QR</a>
+      </div>
+    </div>
+  </div>
+
+  <button id="btnCinemaExit" class="cinema-exit">Salir Modo Cine</button>
+  <div id="toast" class="toast"></div>
+
+  <div id="map"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // Proporcion exacta 3:2 de los mapas de zona de World of Warcraft (1002x668)
+    const MAP_H = 100;
+    const MAP_W = 150;
+    const BOUNDS = [[0, 0], [MAP_H, MAP_W]];
+    const STORAGE_PINS_KEY = "atm_custom_pins_v1";
+
+    const map = L.map("map", {
+      crs: L.CRS.Simple,
+      minZoom: 0.5,
+      maxZoom: 6,
+      zoomSnap: 0.25,
+      zoomDelta: 0.5,
+      zoomControl: false,
+      attributionControl: false
+    });
+
+    const isCompactScreen = () => window.innerWidth <= 768;
+
+    // En celulares arrancamos con el panel de misiones oculto para mostrar el mapa completo
+    if (isCompactScreen()) {
+      document.getElementById("questPanel").classList.add("hidden");
+    }
+
+    function getMapFitPadding() {
+      const cinema = document.body.classList.contains("cinema-mode");
+      if (cinema) {
+        return { paddingTopLeft: [18, 18], paddingBottomRight: [18, 18] };
+      }
+      const panelEl = document.getElementById("questPanel");
+      const panelOpen = panelEl && !panelEl.classList.contains("hidden");
+      if (isCompactScreen()) {
+        return { paddingTopLeft: [14, 68], paddingBottomRight: [60, 70] };
+      }
+      if (panelOpen) {
+        return { paddingTopLeft: [344, 72], paddingBottomRight: [74, 28] };
+      }
+      return { paddingTopLeft: [24, 72], paddingBottomRight: [74, 28] };
+    }
+
+    function fitMapCentered(animate = false) {
+      const pad = getMapFitPadding();
+      map.fitBounds(BOUNDS, { ...pad, animate });
+    }
+
+    function panToVisibleCenter(latlng, animate = false) {
+      const pad = getMapFitPadding();
+      const offsetX = (pad.paddingTopLeft[0] - pad.paddingBottomRight[0]) / 2;
+      const offsetY = (pad.paddingTopLeft[1] - pad.paddingBottomRight[1]) / 2;
+      const zoom = map.getZoom();
+      const pt = map.project(latlng, zoom).subtract([offsetX, offsetY]);
+      map.panTo(map.unproject(pt, zoom), { animate });
+    }
+
+    fitMapCentered(false);
+    window.addEventListener("resize", () => {
+      if (typeof syncMobileModalUI === "function") syncMobileModalUI();
+      if (!followMode || previewMap) fitMapCentered(false);
+      else if (lastPlayerLatLng) panToVisibleCenter(lastPlayerLatLng, false);
+    });
+
+    const gridLayer = L.layerGroup().addTo(map);
+    const trailLayer = L.layerGroup().addTo(map);
+    const gpsLayer = L.layerGroup().addTo(map);
+    const transportLayer = L.layerGroup().addTo(map);
+    const repairLayer = L.layerGroup().addTo(map);
+    const mailAuctionLayer = L.layerGroup().addTo(map);
+    const classTrainersLayer = L.layerGroup().addTo(map);
+    const profTrainersLayer = L.layerGroup().addTo(map);
+    const zoneLinksLayer = L.layerGroup().addTo(map);
+    const questActiveLayer = L.layerGroup().addTo(map);
+    const questDoneLayer = L.layerGroup().addTo(map);
+    const partyLayer = L.layerGroup().addTo(map);
+    const customPinsLayer = L.layerGroup().addTo(map);
+
+    const layerState = {
+      activeQuests: true,
+      doneQuests: true,
+      party: true,
+      customPins: true,
+      transport: true,
+      repair: true,
+      mailAuction: true,
+      classTrainers: true,
+      profTrainers: true,
+      zoneLinks: true,
+      trail: false,
+      grid: true
+    };
+
+    // --- Capa de Servicios: Reparar/Vender (yunque/forjita), Instructores de clase y profesion ---
+    const SERVICE_NODES = [
+      // === ORGRIMMAR (1454) ===
+      { mapId: 1454, x: 0.464, y: 0.775, kind: "repair", name: "Armería Valle de la Fuerza", detail: "Reparar y vender" },
+      { mapId: 1454, x: 0.594, y: 0.514, kind: "repair", name: "Armaduras La Calle Mayor", detail: "Reparar y vender" },
+      { mapId: 1454, x: 0.810, y: 0.228, kind: "repair", name: "Forja Valle del Honor", detail: "Reparar, vender y yunque" },
+      { mapId: 1454, x: 0.798, y: 0.312, kind: "class", classFile: "WARRIOR", name: "Instructor de Guerrero", detail: "Salón de los Valientes (Grezz / Sorek)" },
+      { mapId: 1454, x: 0.661, y: 0.189, kind: "class", classFile: "HUNTER", name: "Instructor de Cazador", detail: "Valle del Honor (Ormak)" },
+      { mapId: 1454, x: 0.387, y: 0.359, kind: "class", classFile: "SHAMAN", name: "Instructor de Chamán", detail: "Valle de la Sabiduría (Sagorne)" },
+      { mapId: 1454, x: 0.439, y: 0.546, kind: "class", classFile: "ROGUE", name: "Instructor de Pícaro", detail: "Circo de las Sombras (Ormok / Shenthul)" },
+      { mapId: 1454, x: 0.484, y: 0.456, kind: "class", classFile: "WARLOCK", name: "Instructor de Brujo", detail: "Circo de las Sombras (Zevrost)" },
+      { mapId: 1454, x: 0.386, y: 0.861, kind: "class", classFile: "MAGE", name: "Instructor de Mago", detail: "Valle de los Espíritus (Deino)" },
+      { mapId: 1454, x: 0.356, y: 0.876, kind: "class", classFile: "PRIEST", name: "Instructor de Sacerdote", detail: "Valle de los Espíritus (Ur'kyo)" },
+      { mapId: 1454, x: 0.730, y: 0.267, kind: "prof", name: "Minería", detail: "Makaru (Valle del Honor)" },
+      { mapId: 1454, x: 0.822, y: 0.233, kind: "prof", name: "Herrería", detail: "Saru Furiaférrea (Valle del Honor)" },
+      { mapId: 1454, x: 0.758, y: 0.252, kind: "prof", name: "Ingeniería", detail: "Roxxik (Valle del Honor)" },
+      { mapId: 1454, x: 0.698, y: 0.296, kind: "prof", name: "Pesca", detail: "Lumak (Valle del Honor)" },
+      { mapId: 1454, x: 0.567, y: 0.330, kind: "prof", name: "Alquimia", detail: "Yelmak (La Calle Mayor)" },
+      { mapId: 1454, x: 0.556, y: 0.396, kind: "prof", name: "Herboristería", detail: "Jandi (La Calle Mayor)" },
+      { mapId: 1454, x: 0.538, y: 0.382, kind: "prof", name: "Encantamiento", detail: "Godan (La Calle Mayor)" },
+      { mapId: 1454, x: 0.631, y: 0.448, kind: "prof", name: "Peletería y Desuello", detail: "Karolek / Thuwd (La Calle Mayor)" },
+      { mapId: 1454, x: 0.635, y: 0.501, kind: "prof", name: "Sastrería", detail: "Magar (La Calle Mayor)" },
+      { mapId: 1454, x: 0.574, y: 0.540, kind: "prof", name: "Cocina", detail: "Zamja (La Calle Mayor)" },
+      { mapId: 1454, x: 0.343, y: 0.844, kind: "prof", name: "Primeros auxilios", detail: "Arnok (Valle de los Espíritus)" },
+
+      // === DUROTAR (1411) ===
+      { mapId: 1411, x: 0.520, y: 0.407, kind: "repair", name: "Forja de Cerrotajo", detail: "Reparar y vender (Wuark / Ghrawt)" },
+      { mapId: 1411, x: 0.565, y: 0.731, kind: "repair", name: "Poblado Sen'jin", detail: "Reparar y vender (Trayexyr)" },
+      { mapId: 1411, x: 0.426, y: 0.674, kind: "repair", name: "Valle de los Retos", detail: "Reparar y vender" },
+      { mapId: 1411, x: 0.542, y: 0.425, kind: "class", classFile: "WARRIOR", name: "Instructor de Guerrero", detail: "Tarshaw (Cerrotajo)" },
+      { mapId: 1411, x: 0.544, y: 0.426, kind: "class", classFile: "SHAMAN", name: "Instructor de Chamán", detail: "Swart (Cerrotajo)" },
+      { mapId: 1411, x: 0.519, y: 0.435, kind: "class", classFile: "HUNTER", name: "Instructor de Cazador", detail: "Thotar (Cerrotajo)" },
+      { mapId: 1411, x: 0.520, y: 0.437, kind: "class", classFile: "ROGUE", name: "Instructor de Pícaro", detail: "Kaplak (Cerrotajo)" },
+      { mapId: 1411, x: 0.519, y: 0.409, kind: "prof", name: "Minería y Herrería", detail: "Krunn / Dwukk (Cerrotajo)" },
+      { mapId: 1411, x: 0.542, y: 0.420, kind: "prof", name: "Primeros auxilios", detail: "Rawrk (Cerrotajo)" },
+      { mapId: 1411, x: 0.512, y: 0.425, kind: "prof", name: "Cocina", detail: "Cerrotajo" },
+
+      // === LOS BALDIOS (1413) ===
+      { mapId: 1413, x: 0.514, y: 0.295, kind: "repair", name: "Mercaderes de El Cruce", detail: "Reparar y vender" },
+      { mapId: 1413, x: 0.628, y: 0.378, kind: "repair", name: "Forja de Trinquete", detail: "Reparar y vender (Ironzar / Grazlix)" },
+      { mapId: 1413, x: 0.448, y: 0.589, kind: "repair", name: "Campamento Taurajo", detail: "Reparar y vender (Sanuye)" },
+      { mapId: 1413, x: 0.511, y: 0.292, kind: "prof", name: "Alquimia", detail: "El Cruce" },
+      { mapId: 1413, x: 0.625, y: 0.362, kind: "prof", name: "Ingeniería y Herrería", detail: "Trinquete" },
+      { mapId: 1413, x: 0.451, y: 0.578, kind: "prof", name: "Cocina y Primeros auxilios", detail: "Campamento Taurajo" },
+
+      // === MULGORE (1412) & CIMA DEL TRUENO (1456) ===
+      { mapId: 1412, x: 0.464, y: 0.585, kind: "repair", name: "Poblado Pezuña de Sangre", detail: "Reparar y vender" },
+      { mapId: 1456, x: 0.390, y: 0.560, kind: "repair", name: "Forja de Cima del Trueno", detail: "Reparar, vender y yunque" },
+      { mapId: 1456, x: 0.575, y: 0.872, kind: "class", classFile: "WARRIOR", name: "Instructor de Guerrero", detail: "Alto de los Cazadores" },
+      { mapId: 1456, x: 0.591, y: 0.869, kind: "class", classFile: "HUNTER", name: "Instructor de Cazador", detail: "Alto de los Cazadores" },
+      { mapId: 1456, x: 0.764, y: 0.276, kind: "class", classFile: "DRUID", name: "Instructor de Druida", detail: "Alto de los Ancestros" },
+      { mapId: 1456, x: 0.228, y: 0.210, kind: "class", classFile: "SHAMAN", name: "Instructor de Chamán", detail: "Alto de los Espíritus" },
+      { mapId: 1456, x: 0.395, y: 0.556, kind: "prof", name: "Herrería y Minería", detail: "Cima del Trueno" },
+      { mapId: 1456, x: 0.470, y: 0.338, kind: "prof", name: "Alquimia y Herboristería", detail: "Cima del Trueno" },
+      { mapId: 1456, x: 0.296, y: 0.212, kind: "prof", name: "Primeros auxilios", detail: "Alto de los Espíritus" },
+
+      // === ENTRANAS (1458), TIRISFAL (1420) & ARGENTEOS (1421) ===
+      { mapId: 1458, x: 0.610, y: 0.300, kind: "repair", name: "Forja Barrio de la Guerra", detail: "Reparar, vender y yunque" },
+      { mapId: 1458, x: 0.685, y: 0.430, kind: "repair", name: "Mercaderes Barrio del Comercio", detail: "Reparar y vender" },
+      { mapId: 1458, x: 0.475, y: 0.156, kind: "class", classFile: "WARRIOR", name: "Instructor de Guerrero", detail: "Barrio de la Guerra" },
+      { mapId: 1458, x: 0.844, y: 0.726, kind: "class", classFile: "ROGUE", name: "Instructor de Pícaro", detail: "Barrio de los Pícaros" },
+      { mapId: 1458, x: 0.851, y: 0.100, kind: "class", classFile: "MAGE", name: "Instructor de Mago", detail: "Barrio de la Magia" },
+      { mapId: 1458, x: 0.491, y: 0.183, kind: "class", classFile: "PRIEST", name: "Instructor de Sacerdote", detail: "Barrio de la Guerra" },
+      { mapId: 1458, x: 0.861, y: 0.158, kind: "class", classFile: "WARLOCK", name: "Instructor de Brujo", detail: "Barrio de la Magia" },
+      { mapId: 1458, x: 0.560, y: 0.374, kind: "prof", name: "Minería", detail: "Barrio de la Guerra" },
+      { mapId: 1458, x: 0.614, y: 0.291, kind: "prof", name: "Herrería", detail: "Barrio de la Guerra" },
+      { mapId: 1458, x: 0.486, y: 0.718, kind: "prof", name: "Alquimia y Herboristería", detail: "El Apothecarium" },
+      { mapId: 1458, x: 0.708, y: 0.302, kind: "prof", name: "Sastrería y Peletería", detail: "Barrio de la Magia" },
+      { mapId: 1458, x: 0.624, y: 0.610, kind: "prof", name: "Encantamiento", detail: "Barrio de la Magia" },
+      { mapId: 1458, x: 0.734, y: 0.556, kind: "prof", name: "Primeros auxilios", detail: "Barrio de los Pícaros" },
+      { mapId: 1458, x: 0.622, y: 0.446, kind: "prof", name: "Cocina", detail: "Barrio del Comercio" },
+      { mapId: 1420, x: 0.602, y: 0.524, kind: "repair", name: "Forja de Rémol", detail: "Reparar y vender" },
+      { mapId: 1421, x: 0.452, y: 0.410, kind: "repair", name: "El Sepulcro", detail: "Reparar y vender" },
+
+      // === OTROS HUBS CLAVE (Ventormenta, Forjaz, Elwynn, Tanaris, Tuercespina) ===
+      { mapId: 1453, x: 0.630, y: 0.370, kind: "repair", name: "Forja Distrito de los Enanos", detail: "Reparar, vender y yunque" },
+      { mapId: 1453, x: 0.786, y: 0.456, kind: "class", classFile: "WARRIOR", name: "Instructor de Guerrero", detail: "Casco Antiguo" },
+      { mapId: 1453, x: 0.510, y: 0.120, kind: "prof", name: "Minería y Herrería", detail: "Distrito de los Enanos" },
+      { mapId: 1455, x: 0.510, y: 0.420, kind: "repair", name: "La Gran Forja", detail: "Reparar, vender y yunque" },
+      { mapId: 1455, x: 0.680, y: 0.880, kind: "class", classFile: "WARRIOR", name: "Instructor de Guerrero", detail: "Sala de Armas" },
+      { mapId: 1455, x: 0.506, y: 0.428, kind: "prof", name: "Herrería y Minería", detail: "La Gran Forja" },
+      { mapId: 1429, x: 0.416, y: 0.656, kind: "repair", name: "Forja de Villadorada", detail: "Reparar y vender" },
+      { mapId: 1446, x: 0.518, y: 0.284, kind: "repair", name: "Forja de Gadgetzan", detail: "Reparar y vender" },
+      { mapId: 1434, x: 0.321, y: 0.288, kind: "repair", name: "Campamento Grom'gol", detail: "Reparar y vender" },
+      { mapId: 1434, x: 0.276, y: 0.748, kind: "repair", name: "Forja Bahía del Botín", detail: "Reparar y vender" },
+
+      // === CASAS DE SUBASTAS Y BUZONES DE CORREO ===
+      // Orgrimmar (1454)
+      { mapId: 1454, x: 0.557, y: 0.631, kind: "auction", name: "Casa de Subastas", detail: "Valle de la Fuerza (Horda)" },
+      { mapId: 1454, x: 0.506, y: 0.697, kind: "mailbox", name: "Buzón de Correo", detail: "Frente al Banco (Valle de la Fuerza)" },
+      { mapId: 1454, x: 0.542, y: 0.684, kind: "mailbox", name: "Buzón de Correo", detail: "Posada (Valle de la Fuerza)" },
+      { mapId: 1454, x: 0.698, y: 0.305, kind: "mailbox", name: "Buzón de Correo", detail: "Valle del Honor" },
+      { mapId: 1454, x: 0.382, y: 0.858, kind: "mailbox", name: "Buzón de Correo", detail: "Valle de los Espíritus" },
+      { mapId: 1454, x: 0.391, y: 0.383, kind: "mailbox", name: "Buzón de Correo", detail: "Valle de la Sabiduría" },
+      // Durotar (1411) & Los Baldios (1413)
+      { mapId: 1411, x: 0.515, y: 0.415, kind: "mailbox", name: "Buzón de Cerrotajo", detail: "Frente a la Posada" },
+      { mapId: 1413, x: 0.520, y: 0.299, kind: "mailbox", name: "Buzón de El Cruce", detail: "Frente a la Posada" },
+      { mapId: 1413, x: 0.623, y: 0.387, kind: "mailbox", name: "Buzón de Trinquete", detail: "Posada de Trinquete" },
+      { mapId: 1413, x: 0.456, y: 0.591, kind: "mailbox", name: "Buzón de Campamento Taurajo", detail: "Campamento Taurajo" },
+      // Mulgore (1412) & Cima del Trueno (1456)
+      { mapId: 1412, x: 0.466, y: 0.610, kind: "mailbox", name: "Buzón Pezuña de Sangre", detail: "Frente a la Posada" },
+      { mapId: 1456, x: 0.402, y: 0.518, kind: "auction", name: "Casa de Subastas", detail: "Cima del Trueno (Horda)" },
+      { mapId: 1456, x: 0.455, y: 0.605, kind: "mailbox", name: "Buzón de Correo", detail: "Centro de Cima del Trueno" },
+      // Entranas (1458), Tirisfal (1420) & Argenteos (1421)
+      { mapId: 1458, x: 0.610, y: 0.560, kind: "auction", name: "Casa de Subastas", detail: "Anillo del Comercio (Horda)" },
+      { mapId: 1458, x: 0.681, y: 0.382, kind: "mailbox", name: "Buzón de Correo", detail: "Barrio del Comercio (Posada)" },
+      { mapId: 1420, x: 0.617, y: 0.522, kind: "mailbox", name: "Buzón de Rémol", detail: "Posada de Rémol" },
+      { mapId: 1421, x: 0.431, y: 0.412, kind: "mailbox", name: "Buzón de El Sepulcro", detail: "El Sepulcro" },
+      // Alianza & Subastas Neutrales (Gadgetzan, Bahia del Botin, Vista Eterna)
+      { mapId: 1453, x: 0.536, y: 0.598, kind: "auction", name: "Casa de Subastas", detail: "Distrito de Mercaderes (Alianza)" },
+      { mapId: 1453, x: 0.616, y: 0.720, kind: "mailbox", name: "Buzón de Correo", detail: "Distrito de Mercaderes" },
+      { mapId: 1455, x: 0.240, y: 0.736, kind: "auction", name: "Casa de Subastas", detail: "La Sala de Subastas (Alianza)" },
+      { mapId: 1455, x: 0.335, y: 0.655, kind: "mailbox", name: "Buzón de Correo", detail: "Frente al Banco de Forjaz" },
+      { mapId: 1457, x: 0.564, y: 0.526, kind: "auction", name: "Casa de Subastas", detail: "Bancal de los Mercaderes (Alianza)" },
+      { mapId: 1457, x: 0.638, y: 0.430, kind: "mailbox", name: "Buzón de Correo", detail: "Darnassus" },
+      { mapId: 1429, x: 0.438, y: 0.659, kind: "mailbox", name: "Buzón de Villadorada", detail: "Posada Orgullo de León" },
+      { mapId: 1446, x: 0.516, y: 0.278, kind: "auction", name: "Casa de Subastas Neutral", detail: "Gadgetzan (Cartel Bonvapor)" },
+      { mapId: 1446, x: 0.525, y: 0.279, kind: "mailbox", name: "Buzón de Gadgetzan", detail: "Posada de Gadgetzan" },
+      { mapId: 1434, x: 0.268, y: 0.738, kind: "auction", name: "Casa de Subastas Neutral", detail: "Bahía del Botín (Cartel Bonvapor)" },
+      { mapId: 1434, x: 0.272, y: 0.774, kind: "mailbox", name: "Buzón de Bahía del Botín", detail: "Bahía del Botín" },
+      { mapId: 1434, x: 0.321, y: 0.292, kind: "mailbox", name: "Buzón de Grom'gol", detail: "Campamento Grom'gol" },
+      { mapId: 1452, x: 0.612, y: 0.376, kind: "auction", name: "Casa de Subastas Neutral", detail: "Vista Eterna (Cartel Bonvapor)" },
+      { mapId: 1452, x: 0.614, y: 0.388, kind: "mailbox", name: "Buzón de Vista Eterna", detail: "Vista Eterna" }
+    ];
+
+    function makeServiceIconSvg(kind) {
+      if (kind === "repair") {
+        // Simbolo de yunque / forjita para reparar y vender
+        return `<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M3 8h5V6h10v3h3v3c-1.8 0-3.2 1-3.8 2.5H16l1.5 3.5H6.5L8 14.5H6.8C4.6 13.8 3 11.7 3 9.2V8zm2 11h14v2H5v-2z"/></svg>`;
+      }
+      if (kind === "mailbox") {
+        // Sobre de correo (buzon)
+        return `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>`;
+      }
+      if (kind === "auction") {
+        // Mazo de subastas
+        return `<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M13.5 3.5l7 7-2.8 2.8-1.4-1.4-4.2 4.2 1.4 1.4-2.8 2.8-7-7 2.8-2.8 1.4 1.4 4.2-4.2-1.4-1.4 2.8-2.8zM3 19h10v2H3v-2z"/></svg>`;
+      }
+      if (kind === "class") {
+        // Libro / insignia de instructor de clase
+        return `<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M4 5a2 2 0 0 1 2-2h5v16H6a2 2 0 0 0-2 2V5zm16 0a2 2 0 0 0-2-2h-5v16h5a2 2 0 0 1 2 2V5z"/></svg>`;
+      }
+      // Llave / martillo de instructor de profesion
+      return `<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M21.7 18.9l-6.6-6.6a5.5 5.5 0 0 1-7.4-7.1l3.2 3.2 2.1-2.1-3.2-3.2a5.5 5.5 0 0 1 7.1 7.4l6.6 6.6a1.5 1.5 0 0 1-2.1 2.1z"/></svg>`;
+    }
+
+    function renderServices(mapId) {
+      repairLayer.clearLayers();
+      mailAuctionLayer.clearLayers();
+      classTrainersLayer.clearLayers();
+      profTrainersLayer.clearLayers();
+      if (!mapId) return;
+      const mid = Number(mapId);
+      const playerClass = (latestData && latestData.class) ? String(latestData.class).toUpperCase() : "";
+
+      SERVICE_NODES.filter(n => n.mapId === mid).forEach((n) => {
+        const isMyClass = n.kind === "class" && playerClass && n.classFile === playerClass;
+        let cls = "repair";
+        let targetLayer = repairLayer;
+        let size = 24;
+        if (n.kind === "mailbox") {
+          cls = "mailbox";
+          targetLayer = mailAuctionLayer;
+          size = 23;
+        } else if (n.kind === "auction") {
+          cls = "auction";
+          targetLayer = mailAuctionLayer;
+          size = 25;
+        } else if (n.kind === "class") {
+          cls = isMyClass ? "class-trainer my-class" : "class-trainer";
+          targetLayer = classTrainersLayer;
+          size = isMyClass ? 26 : 22;
+        } else if (n.kind === "prof") {
+          cls = "prof-trainer";
+          targetLayer = profTrainersLayer;
+          size = 22;
+        }
+
+        const icon = L.divIcon({
+          className: "",
+          iconSize: [size, size],
+          iconAnchor: [size / 2, size / 2],
+          html: `<div class="service-pin ${cls}">${makeServiceIconSvg(n.kind)}</div>`
+        });
+
+        const myClassBadge = isMyClass ? ` <span style="color:#ffd56b; font-size:0.72rem;">(Tu clase)</span>` : "";
+        const gpsBtn = `<div class="popup-btn-row"><button class="popup-btn" onclick="window.setGpsTarget(${mid}, ${n.x}, ${n.y}, '${escapeHtml(n.name).replace(/'/g, "\\'")}')">Ruta GPS</button></div>`;
+        const popupHtml = `
+          <div>
+            <b style="color:#f3d796;">${escapeHtml(n.name)}</b>${myClassBadge}
+            <div style="font-size:0.76rem; color:#d7e0ec; margin-top:2px;">${escapeHtml(n.detail || "")}</div>
+            <div style="font-size:0.73rem; color:#9eb0c7; margin-top:2px;">Coords: ${(n.x * 100).toFixed(1)}, ${(n.y * 100).toFixed(1)}</div>
+            ${gpsBtn}
+          </div>
+        `;
+        L.marker(wowToLatLng(n.x, n.y), { icon, zIndexOffset: isMyClass ? 620 : 520 })
+          .bindPopup(popupHtml)
+          .addTo(targetLayer);
+      });
+    }
+
+    // --- Capa de Transporte (Zepelines, Barcos y Maestros de Vuelo de Classic/Forever) ---
+    const TRANSPORT_NODES = [
+      // Zepelines (Horda)
+      { mapId: 1411, x: 0.508, y: 0.138, type: "zeppelin", name: "Torre de Zepelín (Orgrimmar)",
+        routes: [{ to: 1420, label: "Entrañas (Tirisfal)" }, { to: 1434, label: "Grom'gol (Tuercespina)" }] },
+      { mapId: 1420, x: 0.608, y: 0.588, type: "zeppelin", name: "Torre de Zepelín (Entrañas)",
+        routes: [{ to: 1411, label: "Orgrimmar (Durotar)" }, { to: 1434, label: "Grom'gol (Tuercespina)" }] },
+      { mapId: 1434, x: 0.315, y: 0.295, type: "zeppelin", name: "Torre de Zepelín (Grom'gol)",
+        routes: [{ to: 1411, label: "Orgrimmar (Durotar)" }, { to: 1420, label: "Entrañas (Tirisfal)" }] },
+      // Barcos (Neutrales / Alianza)
+      { mapId: 1413, x: 0.637, y: 0.386, type: "boat", name: "Muelle de Trinquete (Neutral)",
+        routes: [{ to: 1434, label: "Bahía del Botín (Tuercespina)" }] },
+      { mapId: 1434, x: 0.260, y: 0.731, type: "boat", name: "Muelle Bahía del Botín (Neutral)",
+        routes: [{ to: 1413, label: "Trinquete (Los Baldíos)" }] },
+      { mapId: 1445, x: 0.716, y: 0.564, type: "boat", name: "Puerto de Theramore (Alianza)",
+        routes: [{ to: 1437, label: "Puerto de Menethil (Humedales)" }] },
+      { mapId: 1437, x: 0.050, y: 0.635, type: "boat", name: "Puerto de Menethil (Alianza)",
+        routes: [{ to: 1445, label: "Theramore (Marjal)" }, { to: 1439, label: "Auberdine (Costa Oscura)" }] },
+      { mapId: 1439, x: 0.332, y: 0.401, type: "boat", name: "Muelle de Auberdine (Alianza)",
+        routes: [{ to: 1437, label: "Puerto de Menethil (Humedales)" }, { to: 1438, label: "Rut'theran (Teldrassil)" }] },
+      { mapId: 1438, x: 0.550, y: 0.945, type: "boat", name: "Aldea Rut'theran (Alianza)",
+        routes: [{ to: 1439, label: "Auberdine (Costa Oscura)" }] },
+      // Maestros de Vuelo clave (Kalimdor + Reinos del Este)
+      { mapId: 1454, x: 0.452, y: 0.639, type: "flight-horde", name: "Vuelo: Orgrimmar" },
+      { mapId: 1413, x: 0.515, y: 0.303, type: "flight-horde", name: "Vuelo: El Cruce" },
+      { mapId: 1413, x: 0.445, y: 0.591, type: "flight-horde", name: "Vuelo: Campamento Taurajo" },
+      { mapId: 1413, x: 0.631, y: 0.372, type: "flight-neutral", name: "Vuelo: Trinquete" },
+      { mapId: 1456, x: 0.470, y: 0.498, type: "flight-horde", name: "Vuelo: Cima del Trueno" },
+      { mapId: 1442, x: 0.451, y: 0.598, type: "flight-horde", name: "Vuelo: Refugio Roca del Sol" },
+      { mapId: 1440, x: 0.732, y: 0.616, type: "flight-horde", name: "Vuelo: Puesto del Hachazo" },
+      { mapId: 1440, x: 0.122, y: 0.338, type: "flight-horde", name: "Vuelo: Av. de Zoram'gar" },
+      { mapId: 1440, x: 0.344, y: 0.480, type: "flight-alliance", name: "Vuelo: Astranaar" },
+      { mapId: 1441, x: 0.451, y: 0.491, type: "flight-horde", name: "Vuelo: Poblado Viento Libre" },
+      { mapId: 1446, x: 0.516, y: 0.254, type: "flight-neutral", name: "Vuelo: Gadgetzan" },
+      { mapId: 1449, x: 0.452, y: 0.058, type: "flight-neutral", name: "Vuelo: Refugio de Marshal" },
+      { mapId: 1451, x: 0.506, y: 0.345, type: "flight-neutral", name: "Vuelo: Fuerte Cenarion" },
+      { mapId: 1445, x: 0.356, y: 0.319, type: "flight-horde", name: "Vuelo: Poblado Murohelecho" },
+      { mapId: 1445, x: 0.675, y: 0.513, type: "flight-alliance", name: "Vuelo: Isla Theramore" },
+      { mapId: 1444, x: 0.754, y: 0.443, type: "flight-horde", name: "Vuelo: Campamento Mojache" },
+      { mapId: 1443, x: 0.216, y: 0.741, type: "flight-horde", name: "Vuelo: Poblado Cazasombras" },
+      { mapId: 1447, x: 0.220, y: 0.496, type: "flight-horde", name: "Vuelo: Valormok" },
+      { mapId: 1448, x: 0.344, y: 0.540, type: "flight-horde", name: "Vuelo: Puesto del Veneno" },
+      { mapId: 1452, x: 0.605, y: 0.363, type: "flight-neutral", name: "Vuelo: Vista Eterna" },
+      { mapId: 1439, x: 0.363, y: 0.456, type: "flight-alliance", name: "Vuelo: Auberdine" },
+      { mapId: 1458, x: 0.633, y: 0.485, type: "flight-horde", name: "Vuelo: Entrañas" },
+      { mapId: 1421, x: 0.456, y: 0.426, type: "flight-horde", name: "Vuelo: El Sepulcro" },
+      { mapId: 1424, x: 0.601, y: 0.186, type: "flight-horde", name: "Vuelo: Molino Tarren" },
+      { mapId: 1417, x: 0.730, y: 0.327, type: "flight-horde", name: "Vuelo: Sentencia" },
+      { mapId: 1434, x: 0.325, y: 0.293, type: "flight-horde", name: "Vuelo: Campamento Grom'gol" },
+      { mapId: 1434, x: 0.269, y: 0.771, type: "flight-neutral", name: "Vuelo: Bahía del Botín" },
+      { mapId: 1435, x: 0.461, y: 0.548, type: "flight-horde", name: "Vuelo: Rocal" },
+      { mapId: 1453, x: 0.663, y: 0.621, type: "flight-alliance", name: "Vuelo: Ventormenta" },
+      { mapId: 1455, x: 0.556, y: 0.478, type: "flight-alliance", name: "Vuelo: Forjaz" },
+      { mapId: 1437, x: 0.095, y: 0.597, type: "flight-alliance", name: "Vuelo: Puerto de Menethil" }
+    ];
+
+    // Rutas transoceanicas visibles sobre el mapa mundial Azeroth (947)
+    const WORLD_SEA_ROUTES = [
+      { kind: "zeppelin", label: "Zepelín: Orgrimmar ↔ Entrañas", pts: [[0.32, 0.48], [0.51, 0.33], [0.69, 0.30]] },
+      { kind: "zeppelin", label: "Zepelín: Orgrimmar ↔ Grom'gol", pts: [[0.32, 0.48], [0.53, 0.63], [0.71, 0.74]] },
+      { kind: "boat", label: "Barco Neutral: Trinquete ↔ Bahía del Botín", pts: [[0.31, 0.54], [0.51, 0.70], [0.70, 0.79]] },
+      { kind: "boat", label: "Barco Alianza: Theramore ↔ Menethil", pts: [[0.32, 0.62], [0.52, 0.57], [0.70, 0.52]] }
+    ];
+
+    function makeTransportIconSvg(type) {
+      if (type === "zeppelin") {
+        return `<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M12 5C6.5 5 3 8 3 11s3.5 6 9 6c3.8 0 7-1.5 8.5-3.8L22 15V7l-1.5 1.8C19 6.5 15.8 5 12 5zm-2 13v2h4v-2h-4z"/></svg>`;
+      }
+      if (type === "boat") {
+        return `<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M12 3L6 13h12L12 3zm-9 12l2 4h14l2-4H3z"/></svg>`;
+      }
+      return `<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M21 5c-4 1-7 4-9 8-2-4-5-7-9-8 1 4 3 7 6 9l-2 5 5-2 5 2-2-5c3-2 5-5 6-9z"/></svg>`;
+    }
+
+    function renderTransport(mapId) {
+      transportLayer.clearLayers();
+      if (!layerState.transport || !mapId) return;
+      const mid = Number(mapId);
+
+      // En Azeroth (947), dibujar las rutas de zepelines y barcos cruzando el oceano
+      if (mid === 947) {
+        WORLD_SEA_ROUTES.forEach((rt) => {
+          const latlngs = rt.pts.map(([x, y]) => wowToLatLng(x, y));
+          const color = rt.kind === "zeppelin" ? "#ff7b5c" : "#5ec2ff";
+          L.polyline(latlngs, {
+            color, weight: 2.5, opacity: 0.78, dashArray: "6 6"
+          }).bindPopup(`<b>${escapeHtml(rt.label)}</b>`).addTo(transportLayer);
+        });
+        return;
+      }
+
+      const nodes = TRANSPORT_NODES.filter(n => n.mapId === mid);
+      nodes.forEach((n) => {
+        const size = (n.type === "zeppelin" || n.type === "boat") ? 26 : 22;
+        const icon = L.divIcon({
+          className: "",
+          iconSize: [size, size],
+          iconAnchor: [size / 2, size / 2],
+          html: `<div class="transport-pin ${n.type}">${makeTransportIconSvg(n.type)}</div>`
+        });
+        const routesHtml = (n.routes || []).map((r) =>
+          `<button class="popup-btn" onclick="window.jumpToZoneFromPopup(${r.to})">Ir a ${escapeHtml(r.label)}</button>`
+        ).join("");
+        const gpsBtn = `<button class="popup-btn" onclick="window.setGpsTarget(${mid}, ${n.x}, ${n.y}, '${escapeHtml(n.name).replace(/'/g, "\\'")}')">Ruta GPS</button>`;
+        const popupHtml = `
+          <div>
+            <b style="color:#f3d796;">${escapeHtml(n.name)}</b>
+            <div style="font-size:0.75rem; color:#9eb0c7; margin-top:3px;">Coords: ${(n.x * 100).toFixed(1)}, ${(n.y * 100).toFixed(1)}</div>
+            <div class="popup-btn-row" style="flex-wrap:wrap;">${gpsBtn}${routesHtml}</div>
+          </div>
+        `;
+        L.marker(wowToLatLng(n.x, n.y), { icon, zIndexOffset: 550 })
+          .bindPopup(popupHtml)
+          .addTo(transportLayer);
+      });
+    }
+
+    window.jumpToZoneFromPopup = function(targetMapId) {
+      map.closePopup();
+      enterPreviewMap(targetMapId, ZONE_NAMES[targetMapId] || `Zona ${targetMapId}`);
+    };
+
+    // Nombres y continente padre de cada mapa de Azeroth (WoW: Forever)
+    const ZONE_NAMES = {
+      947: "Azeroth",
+      1414: "Kalimdor",
+      1415: "Reinos del Este",
+      1411: "Durotar", 1412: "Mulgore", 1413: "Los Baldíos",
+      1416: "Montañas de Alterac", 1417: "Tierras Altas de Arathi", 1418: "Tierras Inhóspitas",
+      1419: "Tierras Devastadas", 1420: "Claros de Tirisfal", 1421: "Bosque de Argénteos",
+      1422: "Tierras de la Peste del Oeste", 1423: "Tierras de la Peste del Este", 1424: "Laderas de Trabalomas",
+      1425: "Tierras del Interior", 1426: "Dun Morogh", 1427: "La Garganta de Fuego",
+      1428: "Las Estepas Ardientes", 1429: "Bosque de Elwynn", 1430: "Paso de la Muerte",
+      1431: "Bosque del Ocaso", 1432: "Loch Modan", 1433: "Montañas Crestagrana",
+      1434: "Vega de Tuercespina", 1435: "Pantano de las Penas", 1436: "Páramos de Poniente",
+      1437: "Los Humedales", 1438: "Teldrassil", 1439: "Costa Oscura",
+      1440: "Vallefresno", 1441: "Las Mil Agujas", 1442: "Sierra Espolón",
+      1443: "Desolace", 1444: "Feralas", 1445: "Marjal Revolcafango",
+      1446: "Tanaris", 1447: "Azshara", 1448: "Frondavil",
+      1449: "Cráter de Un'Goro", 1450: "Claro de la Luna", 1451: "Silithus",
+      1452: "Cuna del Invierno", 1453: "Ventormenta", 1454: "Orgrimmar",
+      1455: "Forjaz", 1456: "Cima del Trueno", 1457: "Darnassus", 1458: "Entrañas"
+    };
+
+    const KALIMDOR_IDS = new Set([1411,1412,1413,1438,1439,1440,1441,1442,1443,1444,1445,1446,1447,1448,1449,1450,1451,1452,1454,1456,1457]);
+    const EK_IDS = new Set([1416,1417,1418,1419,1420,1421,1422,1423,1424,1425,1426,1427,1428,1429,1430,1431,1432,1433,1434,1435,1436,1437,1453,1455,1458]);
+
+    // Flecha SVG uniforme (evita que iPadOS reemplace flechas diagonales por emojis gruesos)
+    const DIR_ANGLES = { N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 225, W: 270, NW: 315 };
+    function makeArrowSvg(dir) {
+      if (!dir || DIR_ANGLES[dir] === undefined) return "";
+      const deg = DIR_ANGLES[dir];
+      return `<svg class="zone-link-arrow" viewBox="0 0 16 16" style="transform: rotate(${deg}deg);" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3M4 7l4-4 4 4"/></svg>`;
+    }
+
+    // Enlaces tactiles directos sobre los bordes del mapa (todas las 46 zonas + continentes)
+    // Formato: mapId -> [{ to, x, y, label, dir?, continent? }]
+    const ZONE_LINKS = {
+      947: [
+        { to: 1414, x: 0.25, y: 0.52, label: "Kalimdor", continent: true },
+        { to: 1415, x: 0.74, y: 0.52, label: "Reinos del Este", continent: true }
+      ],
+      1414: [
+        { to: 1438, x: 0.36, y: 0.12, label: "Teldrassil" },
+        { to: 1439, x: 0.43, y: 0.24, label: "Costa Oscura" },
+        { to: 1450, x: 0.54, y: 0.16, label: "Claro Luna" },
+        { to: 1452, x: 0.62, y: 0.21, label: "Cuna Invierno" },
+        { to: 1448, x: 0.50, y: 0.29, label: "Frondavil" },
+        { to: 1440, x: 0.47, y: 0.40, label: "Vallefresno" },
+        { to: 1447, x: 0.62, y: 0.39, label: "Azshara" },
+        { to: 1442, x: 0.39, y: 0.46, label: "Sierra Espolón" },
+        { to: 1454, x: 0.61, y: 0.46, label: "Orgrimmar" },
+        { to: 1411, x: 0.63, y: 0.54, label: "Durotar" },
+        { to: 1413, x: 0.54, y: 0.56, label: "Los Baldíos" },
+        { to: 1412, x: 0.44, y: 0.60, label: "Mulgore" },
+        { to: 1456, x: 0.43, y: 0.54, label: "Cima Trueno" },
+        { to: 1443, x: 0.35, y: 0.57, label: "Desolace" },
+        { to: 1444, x: 0.38, y: 0.72, label: "Feralas" },
+        { to: 1445, x: 0.58, y: 0.67, label: "Marjal" },
+        { to: 1441, x: 0.50, y: 0.75, label: "Mil Agujas" },
+        { to: 1446, x: 0.55, y: 0.85, label: "Tanaris" },
+        { to: 1449, x: 0.44, y: 0.84, label: "Un'Goro" },
+        { to: 1451, x: 0.36, y: 0.85, label: "Silithus" }
+      ],
+      1415: [
+        { to: 1420, x: 0.41, y: 0.27, label: "Tirisfal" },
+        { to: 1458, x: 0.44, y: 0.31, label: "Entrañas" },
+        { to: 1422, x: 0.52, y: 0.28, label: "Peste Oeste" },
+        { to: 1423, x: 0.62, y: 0.27, label: "Peste Este" },
+        { to: 1421, x: 0.40, y: 0.37, label: "Argénteos" },
+        { to: 1424, x: 0.48, y: 0.40, label: "Trabalomas" },
+        { to: 1425, x: 0.58, y: 0.39, label: "T. Interior" },
+        { to: 1417, x: 0.55, y: 0.47, label: "Arathi" },
+        { to: 1437, x: 0.52, y: 0.55, label: "Humedales" },
+        { to: 1426, x: 0.46, y: 0.62, label: "Dun Morogh" },
+        { to: 1455, x: 0.49, y: 0.59, label: "Forjaz" },
+        { to: 1432, x: 0.57, y: 0.62, label: "Loch Modan" },
+        { to: 1418, x: 0.56, y: 0.68, label: "Inhóspitas" },
+        { to: 1427, x: 0.48, y: 0.68, label: "Garganta Fuego" },
+        { to: 1428, x: 0.52, y: 0.72, label: "Estepas Ard." },
+        { to: 1453, x: 0.41, y: 0.72, label: "Ventormenta" },
+        { to: 1429, x: 0.46, y: 0.75, label: "Elwynn" },
+        { to: 1433, x: 0.54, y: 0.77, label: "Crestagrana" },
+        { to: 1436, x: 0.40, y: 0.80, label: "Poniente" },
+        { to: 1431, x: 0.47, y: 0.82, label: "Ocaso" },
+        { to: 1435, x: 0.58, y: 0.82, label: "Pantano Penas" },
+        { to: 1419, x: 0.57, y: 0.88, label: "Devastadas" },
+        { to: 1434, x: 0.46, y: 0.92, label: "Tuercespina" }
+      ],
+      // --- KALIMDOR (bidireccional completo) ---
+      1411: [
+        { to: 1454, x: 0.47, y: 0.08, label: "Orgrimmar", dir: "N" },
+        { to: 1413, x: 0.16, y: 0.45, label: "Los Baldíos", dir: "W" },
+        { to: 1447, x: 0.36, y: 0.03, label: "Azshara", dir: "NW" }
+      ],
+      1454: [
+        { to: 1411, x: 0.49, y: 0.93, label: "Durotar", dir: "S" },
+        { to: 1447, x: 0.76, y: 0.12, label: "Azshara", dir: "NE" }
+      ],
+      1413: [
+        { to: 1411, x: 0.74, y: 0.27, label: "Durotar", dir: "E" },
+        { to: 1412, x: 0.21, y: 0.52, label: "Mulgore", dir: "W" },
+        { to: 1442, x: 0.19, y: 0.14, label: "Sierra Espolón", dir: "NW" },
+        { to: 1440, x: 0.48, y: 0.05, label: "Vallefresno", dir: "N" },
+        { to: 1445, x: 0.65, y: 0.74, label: "Marjal", dir: "SE" },
+        { to: 1441, x: 0.28, y: 0.90, label: "Las Mil Agujas", dir: "S" }
+      ],
+      1412: [
+        { to: 1456, x: 0.40, y: 0.28, label: "Cima del Trueno" },
+        { to: 1413, x: 0.85, y: 0.55, label: "Los Baldíos", dir: "E" }
+      ],
+      1456: [
+        { to: 1412, x: 0.50, y: 0.90, label: "Mulgore", dir: "S" }
+      ],
+      1438: [
+        { to: 1457, x: 0.30, y: 0.55, label: "Darnassus" },
+        { to: 1439, x: 0.56, y: 0.92, label: "Costa Oscura", dir: "S" }
+      ],
+      1457: [
+        { to: 1438, x: 0.34, y: 0.45, label: "Teldrassil", dir: "E" }
+      ],
+      1439: [
+        { to: 1438, x: 0.22, y: 0.18, label: "Teldrassil", dir: "NW" },
+        { to: 1448, x: 0.68, y: 0.55, label: "Frondavil", dir: "E" },
+        { to: 1440, x: 0.46, y: 0.92, label: "Vallefresno", dir: "S" }
+      ],
+      1450: [
+        { to: 1448, x: 0.32, y: 0.86, label: "Frondavil", dir: "SW" },
+        { to: 1452, x: 0.72, y: 0.82, label: "Cuna del Invierno", dir: "SE" }
+      ],
+      1448: [
+        { to: 1450, x: 0.62, y: 0.08, label: "Claro de la Luna", dir: "N" },
+        { to: 1452, x: 0.76, y: 0.16, label: "Cuna del Invierno", dir: "NE" },
+        { to: 1439, x: 0.22, y: 0.50, label: "Costa Oscura", dir: "W" },
+        { to: 1440, x: 0.52, y: 0.92, label: "Vallefresno", dir: "S" }
+      ],
+      1452: [
+        { to: 1448, x: 0.20, y: 0.36, label: "Frondavil", dir: "W" },
+        { to: 1450, x: 0.22, y: 0.20, label: "Claro de la Luna", dir: "NW" },
+        { to: 1447, x: 0.50, y: 0.92, label: "Azshara", dir: "S" }
+      ],
+      1447: [
+        { to: 1452, x: 0.38, y: 0.08, label: "Cuna del Invierno", dir: "N" },
+        { to: 1440, x: 0.12, y: 0.68, label: "Vallefresno", dir: "W" },
+        { to: 1454, x: 0.18, y: 0.84, label: "Orgrimmar", dir: "SW" },
+        { to: 1411, x: 0.26, y: 0.92, label: "Durotar", dir: "S" }
+      ],
+      1440: [
+        { to: 1439, x: 0.18, y: 0.18, label: "Costa Oscura", dir: "NW" },
+        { to: 1448, x: 0.52, y: 0.10, label: "Frondavil", dir: "N" },
+        { to: 1447, x: 0.88, y: 0.52, label: "Azshara", dir: "E" },
+        { to: 1413, x: 0.66, y: 0.90, label: "Los Baldíos", dir: "S" },
+        { to: 1442, x: 0.36, y: 0.88, label: "Sierra Espolón", dir: "S" }
+      ],
+      1442: [
+        { to: 1440, x: 0.68, y: 0.10, label: "Vallefresno", dir: "N" },
+        { to: 1413, x: 0.85, y: 0.72, label: "Los Baldíos", dir: "E" },
+        { to: 1443, x: 0.32, y: 0.92, label: "Desolace", dir: "S" }
+      ],
+      1443: [
+        { to: 1442, x: 0.55, y: 0.08, label: "Sierra Espolón", dir: "N" },
+        { to: 1444, x: 0.45, y: 0.92, label: "Feralas", dir: "S" }
+      ],
+      1444: [
+        { to: 1443, x: 0.45, y: 0.08, label: "Desolace", dir: "N" },
+        { to: 1441, x: 0.88, y: 0.50, label: "Las Mil Agujas", dir: "E" }
+      ],
+      1445: [
+        { to: 1413, x: 0.18, y: 0.42, label: "Los Baldíos", dir: "W" }
+      ],
+      1441: [
+        { to: 1413, x: 0.30, y: 0.14, label: "Los Baldíos", dir: "N" },
+        { to: 1444, x: 0.08, y: 0.35, label: "Feralas", dir: "W" },
+        { to: 1446, x: 0.75, y: 0.90, label: "Tanaris", dir: "S" }
+      ],
+      1446: [
+        { to: 1441, x: 0.50, y: 0.08, label: "Las Mil Agujas", dir: "N" },
+        { to: 1449, x: 0.22, y: 0.52, label: "Cráter de Un'Goro", dir: "W" }
+      ],
+      1449: [
+        { to: 1446, x: 0.82, y: 0.55, label: "Tanaris", dir: "E" },
+        { to: 1451, x: 0.15, y: 0.55, label: "Silithus", dir: "W" }
+      ],
+      1451: [
+        { to: 1449, x: 0.82, y: 0.65, label: "Cráter de Un'Goro", dir: "E" }
+      ],
+      // --- REINOS DEL ESTE (bidireccional completo) ---
+      1420: [
+        { to: 1458, x: 0.62, y: 0.68, label: "Entrañas" },
+        { to: 1421, x: 0.48, y: 0.90, label: "Bosque de Argénteos", dir: "S" },
+        { to: 1422, x: 0.88, y: 0.55, label: "Peste del Oeste", dir: "E" }
+      ],
+      1458: [
+        { to: 1420, x: 0.64, y: 0.14, label: "Claros de Tirisfal", dir: "N" }
+      ],
+      1421: [
+        { to: 1420, x: 0.55, y: 0.08, label: "Claros de Tirisfal", dir: "N" },
+        { to: 1424, x: 0.78, y: 0.82, label: "Trabalomas", dir: "SE" }
+      ],
+      1422: [
+        { to: 1420, x: 0.12, y: 0.55, label: "Tirisfal", dir: "W" },
+        { to: 1423, x: 0.86, y: 0.52, label: "Peste del Este", dir: "E" },
+        { to: 1416, x: 0.35, y: 0.90, label: "Alterac", dir: "S" },
+        { to: 1425, x: 0.68, y: 0.90, label: "Tierras del Interior", dir: "S" }
+      ],
+      1423: [
+        { to: 1422, x: 0.10, y: 0.55, label: "Peste del Oeste", dir: "W" }
+      ],
+      1416: [
+        { to: 1422, x: 0.50, y: 0.10, label: "Peste del Oeste", dir: "N" },
+        { to: 1424, x: 0.45, y: 0.88, label: "Trabalomas", dir: "S" }
+      ],
+      1424: [
+        { to: 1421, x: 0.12, y: 0.35, label: "Argénteos", dir: "W" },
+        { to: 1416, x: 0.45, y: 0.12, label: "Alterac", dir: "N" },
+        { to: 1425, x: 0.82, y: 0.25, label: "T. del Interior", dir: "NE" },
+        { to: 1417, x: 0.86, y: 0.52, label: "Arathi", dir: "E" }
+      ],
+      1425: [
+        { to: 1424, x: 0.14, y: 0.58, label: "Trabalomas", dir: "W" },
+        { to: 1422, x: 0.32, y: 0.10, label: "Peste del Oeste", dir: "N" },
+        { to: 1417, x: 0.35, y: 0.90, label: "Arathi", dir: "S" }
+      ],
+      1417: [
+        { to: 1424, x: 0.14, y: 0.42, label: "Trabalomas", dir: "W" },
+        { to: 1425, x: 0.52, y: 0.10, label: "T. del Interior", dir: "N" },
+        { to: 1437, x: 0.48, y: 0.90, label: "Los Humedales", dir: "S" }
+      ],
+      1437: [
+        { to: 1417, x: 0.52, y: 0.10, label: "Arathi", dir: "N" },
+        { to: 1432, x: 0.55, y: 0.88, label: "Loch Modan", dir: "S" },
+        { to: 1426, x: 0.30, y: 0.86, label: "Dun Morogh", dir: "SW" }
+      ],
+      1426: [
+        { to: 1455, x: 0.55, y: 0.36, label: "Forjaz" },
+        { to: 1432, x: 0.86, y: 0.55, label: "Loch Modan", dir: "E" },
+        { to: 1437, x: 0.55, y: 0.08, label: "Los Humedales", dir: "N" }
+      ],
+      1455: [
+        { to: 1426, x: 0.22, y: 0.86, label: "Dun Morogh", dir: "S" }
+      ],
+      1432: [
+        { to: 1437, x: 0.45, y: 0.08, label: "Los Humedales", dir: "N" },
+        { to: 1426, x: 0.14, y: 0.45, label: "Dun Morogh", dir: "W" },
+        { to: 1418, x: 0.48, y: 0.90, label: "Tierras Inhóspitas", dir: "S" }
+      ],
+      1418: [
+        { to: 1432, x: 0.48, y: 0.08, label: "Loch Modan", dir: "N" },
+        { to: 1427, x: 0.12, y: 0.60, label: "Garganta de Fuego", dir: "W" }
+      ],
+      1427: [
+        { to: 1418, x: 0.86, y: 0.55, label: "Tierras Inhóspitas", dir: "E" },
+        { to: 1428, x: 0.48, y: 0.90, label: "Estepas Ardientes", dir: "S" }
+      ],
+      1428: [
+        { to: 1427, x: 0.32, y: 0.12, label: "Garganta de Fuego", dir: "N" },
+        { to: 1433, x: 0.65, y: 0.88, label: "Crestagrana", dir: "S" }
+      ],
+      1429: [
+        { to: 1453, x: 0.30, y: 0.38, label: "Ventormenta" },
+        { to: 1436, x: 0.14, y: 0.75, label: "Páramos de Poniente", dir: "W" },
+        { to: 1431, x: 0.48, y: 0.92, label: "Bosque del Ocaso", dir: "S" },
+        { to: 1433, x: 0.88, y: 0.68, label: "Crestagrana", dir: "E" }
+      ],
+      1453: [
+        { to: 1429, x: 0.72, y: 0.88, label: "Bosque de Elwynn", dir: "S" }
+      ],
+      1436: [
+        { to: 1429, x: 0.72, y: 0.16, label: "Bosque de Elwynn", dir: "NE" },
+        { to: 1431, x: 0.86, y: 0.55, label: "Bosque del Ocaso", dir: "E" }
+      ],
+      1433: [
+        { to: 1428, x: 0.36, y: 0.10, label: "Estepas Ardientes", dir: "N" },
+        { to: 1429, x: 0.12, y: 0.65, label: "Bosque de Elwynn", dir: "W" },
+        { to: 1431, x: 0.16, y: 0.88, label: "Bosque del Ocaso", dir: "SW" },
+        { to: 1435, x: 0.84, y: 0.82, label: "Pantano de las Penas", dir: "SE" }
+      ],
+      1431: [
+        { to: 1429, x: 0.52, y: 0.10, label: "Bosque de Elwynn", dir: "N" },
+        { to: 1436, x: 0.10, y: 0.55, label: "Poniente", dir: "W" },
+        { to: 1433, x: 0.82, y: 0.18, label: "Crestagrana", dir: "NE" },
+        { to: 1434, x: 0.45, y: 0.92, label: "Tuercespina", dir: "S" },
+        { to: 1430, x: 0.88, y: 0.48, label: "Paso de la Muerte", dir: "E" }
+      ],
+      1430: [
+        { to: 1431, x: 0.14, y: 0.50, label: "Bosque del Ocaso", dir: "W" },
+        { to: 1435, x: 0.82, y: 0.52, label: "Pantano de las Penas", dir: "E" }
+      ],
+      1435: [
+        { to: 1430, x: 0.10, y: 0.52, label: "Paso de la Muerte", dir: "W" },
+        { to: 1419, x: 0.35, y: 0.90, label: "Tierras Devastadas", dir: "S" }
+      ],
+      1419: [
+        { to: 1435, x: 0.52, y: 0.10, label: "Pantano de las Penas", dir: "N" }
+      ],
+      1434: [
+        { to: 1431, x: 0.42, y: 0.08, label: "Bosque del Ocaso", dir: "N" }
+      ]
+    };
+
+    function getParentMapId(mapId) {
+      const id = Number(mapId);
+      if (KALIMDOR_IDS.has(id)) return 1414;
+      if (EK_IDS.has(id)) return 1415;
+      if (id === 1414 || id === 1415) return 947;
+      return 947;
+    }
+
+    function countQuestsForTarget(targetId) {
+      if (!latestData || !Array.isArray(latestData.quests)) return 0;
+      const tid = Number(targetId);
+      if (tid === 1414) {
+        return latestData.quests.filter(q => q.targetMapId && KALIMDOR_IDS.has(Number(q.targetMapId))).length;
+      }
+      if (tid === 1415) {
+        return latestData.quests.filter(q => q.targetMapId && EK_IDS.has(Number(q.targetMapId))).length;
+      }
+      return latestData.quests.filter(q => q.targetMapId && Number(q.targetMapId) === tid).length;
+    }
+
+    function isPlayerInTarget(targetId) {
+      if (!latestData || !latestData.mapId) return false;
+      const pMap = Number(latestData.mapId);
+      const tid = Number(targetId);
+      if (pMap === tid) return true;
+      if (tid === 1414 && KALIMDOR_IDS.has(pMap)) return true;
+      if (tid === 1415 && EK_IDS.has(pMap)) return true;
+      return false;
+    }
+
+    function renderZoneLinks(mapId) {
+      zoneLinksLayer.clearLayers();
+      if (!layerState.zoneLinks || !mapId) return;
+      const curId = Number(mapId);
+      const isOverview = curId === 947 || curId === 1414 || curId === 1415;
+      const links = ZONE_LINKS[curId] || [];
+      links.forEach((lk) => {
+        const hasMap = !!availableMaps[String(lk.to)];
+        if (!hasMap && curId !== 947) return;
+        const arrowHtml = makeArrowSvg(lk.dir);
+        const qCount = isOverview ? countQuestsForTarget(lk.to) : 0;
+        const hasPlayer = isOverview && isPlayerInTarget(lk.to);
+        const badgeHtml = qCount > 0 ? `<span class="zone-link-qbadge">${qCount}</span>` : "";
+        const pdotHtml = hasPlayer ? `<span class="zone-link-pdot" title="Tu ubicación"></span>` : "";
+        const icon = L.divIcon({
+          className: "",
+          iconSize: [0, 0],
+          iconAnchor: [0, 0],
+          html: `<div style="transform: translate(-50%, -50%);"><div class="zone-link-chip ${lk.continent ? "continent" : ""} ${hasPlayer ? "has-player" : ""}">${pdotHtml}${arrowHtml}<span>${escapeHtml(lk.label)}</span>${badgeHtml}</div></div>`
+        });
+        const m = L.marker(wowToLatLng(lk.x, lk.y), { icon, zIndexOffset: hasPlayer ? 500 : 400 }).addTo(zoneLinksLayer);
+        m.on("click", (ev) => {
+          L.DomEvent.stopPropagation(ev);
+          enterPreviewMap(lk.to, ZONE_NAMES[lk.to] || lk.label);
+        });
+      });
+    }
+
+    let availableMaps = {};
+    let mapImageOverlay = null;
+    let currentLoadedMapId = null;
+    let currentLoadedMapUrl = null;
+    let playerMarker = null;
+    let lastPlayerLatLng = null;
+    let followMode = true;
+    let isMapZooming = false;
+    let latestData = null;
+    let previewMap = null;   // { mapId, zoneName } cuando previsualizamos la zona de otra mision
+    let gpsTarget = null;    // { mapId, x, y, label } para linea GPS en vivo
+    let gpsLine = null;
+    let gpsEndDot = null;
+    let questMarkersById = new Map();
+    let collapsedQuestGroups = new Set();
+    let simInterval = null;
+    let questFilterMode = "all";
+    let trailMapId = null;
+    let trailPoints = [];
+    let toastTimer = null;
+
+    function computeBearingDir(fromX, fromY, toX, toY) {
+      const dx = (toX - fromX) * 1.5;
+      const dy = toY - fromY;
+      const dist = Math.hypot(dx * 100, dy * 100);
+      const deg = ((Math.atan2(dx, -dy) * 180 / Math.PI) + 360) % 360;
+      const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+      return { dist, dir: dirs[Math.round(deg / 45) % 8] };
+    }
+
+    function clearGpsTarget(silent = false) {
+      gpsTarget = null;
+      gpsLine = null;
+      gpsEndDot = null;
+      gpsLayer.clearLayers();
+      document.getElementById("gpsBar").classList.remove("visible");
+      if (!silent) showToast("Ruta GPS desactivada");
+    }
+
+    function updateGpsGuidance() {
+      const bar = document.getElementById("gpsBar");
+      if (!gpsTarget || previewMap || !renderPose || !latestData || Number(latestData.mapId) !== Number(gpsTarget.mapId) || latestData.inInstance) {
+        gpsLayer.clearLayers();
+        gpsLine = null;
+        gpsEndDot = null;
+        bar.classList.remove("visible");
+        return;
+      }
+
+      const { dist, dir } = computeBearingDir(renderPose.x, renderPose.y, gpsTarget.x, gpsTarget.y);
+      if (dist < 1.6) {
+        const arrivedName = gpsTarget.label;
+        clearGpsTarget(true);
+        showToast(`Llegaste a ${arrivedName}`);
+        return;
+      }
+
+      const fromLatLng = wowToLatLng(renderPose.x, renderPose.y);
+      const toLatLng = wowToLatLng(gpsTarget.x, gpsTarget.y);
+      if (!gpsLine) {
+        gpsLayer.clearLayers();
+        gpsLine = L.polyline([fromLatLng, toLatLng], {
+          color: "#5ec2ff",
+          weight: 3.5,
+          opacity: 0.9,
+          dashArray: "7 7",
+          lineCap: "round"
+        }).addTo(gpsLayer);
+        gpsEndDot = L.circleMarker(toLatLng, {
+          radius: 7,
+          color: "#ffffff",
+          weight: 2,
+          fillColor: "#5ec2ff",
+          fillOpacity: 0.35
+        }).addTo(gpsLayer);
+      } else {
+        gpsLine.setLatLngs([fromLatLng, toLatLng]);
+        if (gpsEndDot) gpsEndDot.setLatLng(toLatLng);
+      }
+
+      document.getElementById("gpsArrowSlot").innerHTML = makeArrowSvg(dir);
+      document.getElementById("gpsLabel").textContent = gpsTarget.label;
+      document.getElementById("gpsDist").textContent = `${dist.toFixed(1)} u`;
+      bar.classList.add("visible");
+    }
+
+    window.setGpsTarget = function(mapId, x, y, label) {
+      map.closePopup();
+      gpsTarget = { mapId: Number(mapId), x: Number(x), y: Number(y), label: String(label || "Objetivo") };
+      gpsLine = null;
+      gpsEndDot = null;
+      if (latestData && Number(latestData.mapId) === Number(mapId)) {
+        if (previewMap) exitPreviewMap(false);
+        updateGpsGuidance();
+        showToast(`Ruta GPS hacia ${gpsTarget.label}`);
+      } else {
+        showToast(`Ruta guardada para cuando entres a ${ZONE_NAMES[mapId] || "esa zona"}`);
+      }
+    };
+
+    function getDisplayedMapId() {
+      if (previewMap && previewMap.mapId) return previewMap.mapId;
+      return latestData ? latestData.mapId : null;
+    }
+
+    function updatePreviewBanner() {
+      const banner = document.getElementById("previewBanner");
+      const text = document.getElementById("previewBannerText");
+      const upBtn = document.getElementById("btnPreviewUp");
+      const backBtn = document.getElementById("btnExitPreview");
+      if (!previewMap) {
+        banner.classList.remove("visible");
+        return;
+      }
+      text.textContent = `Viendo: ${previewMap.zoneName}`;
+      const pid = Number(previewMap.mapId);
+      if (pid === 947) {
+        upBtn.style.display = "none";
+      } else {
+        const parentId = getParentMapId(pid);
+        upBtn.textContent = parentId === 947 ? "Ver Azeroth" : `Ver ${ZONE_NAMES[parentId] || "Continente"}`;
+        upBtn.style.display = "inline-block";
+      }
+      const realZone = (latestData && latestData.zone) ? latestData.zone : "mapa real";
+      backBtn.textContent = `Volver a ${realZone}`;
+      banner.classList.add("visible");
+    }
+
+    async function enterPreviewMap(mapId, zoneName, focusQuestId = null) {
+      const targetId = Number(mapId);
+      if (!targetId) return;
+      if (latestData && Number(latestData.mapId) === targetId) {
+        exitPreviewMap(false);
+        const m = focusQuestId ? questMarkersById.get(focusQuestId) : null;
+        if (m) {
+          followMode = false;
+          document.getElementById("btnFollow").classList.remove("active");
+          map.flyTo(m.getLatLng(), 3.5, { duration: 0.45 });
+          m.openPopup();
+        }
+        return;
+      }
+
+      previewMap = { mapId: targetId, zoneName: zoneName || `Zona ${targetId}` };
+      followMode = false;
+      document.getElementById("btnFollow").classList.remove("active");
+
+      // Ocultar flecha del jugador, rastro y grupo mientras miramos otra zona
+      if (playerMarker && map.hasLayer(playerMarker)) map.removeLayer(playerMarker);
+      if (map.hasLayer(trailLayer)) map.removeLayer(trailLayer);
+      if (map.hasLayer(partyLayer)) map.removeLayer(partyLayer);
+
+      updatePreviewBanner();
+      if (!availableMaps[String(targetId)]) {
+        await fetchAvailableMaps();
+      }
+      applyZoneImage(targetId);
+
+      if (latestData) {
+        renderQuests(Array.isArray(latestData.quests) ? latestData.quests : []);
+        renderCustomPins(targetId);
+      }
+      renderTransport(targetId);
+      renderServices(targetId);
+      renderZoneLinks(targetId);
+      updateGpsGuidance();
+
+      const focusMarker = focusQuestId ? questMarkersById.get(focusQuestId) : null;
+      if (focusMarker) {
+        map.flyTo(focusMarker.getLatLng(), 3.5, { duration: 0.45 });
+        focusMarker.openPopup();
+      } else {
+        fitMapCentered(true);
+      }
+    }
+
+    function exitPreviewMap(flyToPlayer = true) {
+      if (!previewMap) return;
+      previewMap = null;
+      updatePreviewBanner();
+
+      if (latestData && latestData.mapId) {
+        applyZoneImage(latestData.mapId);
+        renderQuests(Array.isArray(latestData.quests) ? latestData.quests : []);
+        renderParty(Array.isArray(latestData.party) ? latestData.party : []);
+        renderCustomPins(latestData.mapId);
+        renderTransport(latestData.mapId);
+        renderServices(latestData.mapId);
+        renderZoneLinks(latestData.mapId);
+      }
+      syncLayerVisibility();
+      if (renderPose && latestData && typeof latestData.x === "number") {
+        if (playerMarker && !map.hasLayer(playerMarker)) playerMarker.addTo(map);
+        renderPose = targetPose ? { ...targetPose } : renderPose;
+        applyRenderedPose();
+      }
+      updateGpsGuidance();
+
+      if (flyToPlayer) {
+        followMode = true;
+        document.getElementById("btnFollow").classList.add("active");
+        if (lastPlayerLatLng) {
+          panToVisibleCenter(lastPlayerLatLng, true);
+        } else {
+          fitMapCentered(true);
+        }
+      }
+    }
+
+    // Estado de interpolacion suave a 60 FPS (lerp entre frames de 200 ms del Pixel Bridge)
+    let targetPose = null;   // { mapId, x, y, facing }
+    let renderPose = null;   // { mapId, x, y, facing }
+    let lastAnimTs = 0;
+
+    map.on("zoomstart", () => { isMapZooming = true; });
+    map.on("zoomend", () => { isMapZooming = false; });
+
+    function ensurePlayerMarker(latlng) {
+      if (playerMarker) return playerMarker;
+      const icon = L.divIcon({
+        className: "",
+        iconSize: [32, 32],
+        iconAnchor: [16, 16],
+        html: `<div class="player-arrow" id="playerArrowEl">
+          <svg viewBox="0 0 24 24" width="32" height="32">
+            <polygon points="12,2 21,21 12,16 3,21" fill="#5ec2ff" stroke="#ffffff" stroke-width="1.5"/>
+          </svg>
+        </div>`
+      });
+      playerMarker = L.marker(latlng, { icon, zIndexOffset: 1000 }).addTo(map);
+      fitMapCentered(false);
+      return playerMarker;
+    }
+
+    function applyRenderedPose() {
+      if (!renderPose) return;
+      const latlng = wowToLatLng(renderPose.x, renderPose.y);
+      lastPlayerLatLng = latlng;
+      if (previewMap) return;
+      ensurePlayerMarker(latlng);
+      if (!map.hasLayer(playerMarker)) playerMarker.addTo(map);
+      playerMarker.setLatLng(latlng);
+
+      const arrowEl = document.getElementById("playerArrowEl");
+      if (arrowEl) {
+        const deg = -renderPose.facing * 180 / Math.PI;
+        arrowEl.style.transform = `rotate(${deg.toFixed(2)}deg)`;
+      }
+      if (followMode && !isMapZooming) {
+        panToVisibleCenter(latlng, false);
+      }
+      updateGpsGuidance();
+    }
+
+    function animatePlayer(now) {
+      requestAnimationFrame(animatePlayer);
+      if (!targetPose) return;
+      const dt = lastAnimTs ? Math.min(0.1, (now - lastAnimTs) / 1000) : 0.016;
+      lastAnimTs = now;
+
+      if (!renderPose || renderPose.mapId !== targetPose.mapId) {
+        renderPose = { ...targetPose };
+        applyRenderedPose();
+        return;
+      }
+
+      const dx = targetPose.x - renderPose.x;
+      const dy = targetPose.y - renderPose.y;
+      const dist = Math.hypot(dx, dy);
+
+      // Si es teletransporte (piedra de hogar, portal, cambio de zona), saltar sin volar
+      if (dist > 0.15) {
+        renderPose = { ...targetPose };
+        applyRenderedPose();
+        return;
+      }
+
+      // Interpolacion exponencial suave (~85 ms) + arco mas corto para el angulo
+      const posAlpha = 1 - Math.exp(-dt / 0.085);
+      const angAlpha = 1 - Math.exp(-dt / 0.070);
+
+      let dAngle = ((targetPose.facing - renderPose.facing + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+
+      if (dist < 0.00003 && Math.abs(dAngle) < 0.001) {
+        return;
+      }
+
+      renderPose.x += dx * posAlpha;
+      renderPose.y += dy * posAlpha;
+      renderPose.facing += dAngle * angAlpha;
+      applyRenderedPose();
+    }
+    requestAnimationFrame(animatePlayer);
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    function wowToLatLng(x, y) {
+      return [(1 - y) * MAP_H, x * MAP_W];
+    }
+
+    function latLngToWow(lat, lng) {
+      return {
+        x: Math.max(0, Math.min(1, lng / MAP_W)),
+        y: Math.max(0, Math.min(1, 1 - lat / MAP_H))
+      };
+    }
+
+    function formatDistanceToPlayer(tx, ty) {
+      if (!latestData || typeof latestData.x !== "number" || typeof latestData.y !== "number") {
+        return "Distancia no disponible";
+      }
+      const dx = (tx - latestData.x) * 100;
+      const dy = (ty - latestData.y) * 100;
+      const dist = Math.hypot(dx * 1.5, dy); // compensado por aspecto 3:2
+      const angle = Math.atan2(-dy, dx) * 180 / Math.PI;
+      const dirs = ["→ E", "↗ NE", "↑ N", "↖ NO", "← O", "↙ SO", "↓ S", "↘ SE"];
+      const dirIdx = Math.round((((angle % 360) + 360) % 360) / 45) % 8;
+      return `${dist.toFixed(1)} u (${dirs[dirIdx]})`;
+    }
+
+    function drawGrid() {
+      gridLayer.clearLayers();
+      const color = getComputedStyle(document.body).getPropertyValue("--grid-line").trim() || "rgba(200,164,93,0.16)";
+      for (let i = 0; i <= 100; i += 10) {
+        const yLat = (1 - i / 100) * MAP_H;
+        const xLng = (i / 100) * MAP_W;
+        const style = { color, weight: i % 50 === 0 ? 1.5 : 0.8 };
+        L.polyline([[yLat, 0], [yLat, MAP_W]], style).addTo(gridLayer);
+        L.polyline([[0, xLng], [MAP_H, xLng]], style).addTo(gridLayer);
+
+        if (i > 0 && i < 100) {
+          L.marker([MAP_H - 1.2, xLng], {
+            interactive: false,
+            icon: L.divIcon({ className: "grid-coord-label", html: `${i}`, iconSize: [20, 12], iconAnchor: [10, 6] })
+          }).addTo(gridLayer);
+          L.marker([yLat, 2.0], {
+            interactive: false,
+            icon: L.divIcon({ className: "grid-coord-label", html: `${i}`, iconSize: [20, 12], iconAnchor: [10, 6] })
+          }).addTo(gridLayer);
+        }
+      }
+    }
+    drawGrid();
+
+    async function fetchAvailableMaps(forceReload = false) {
+      try {
+        const resp = await fetch("/api/maps", { cache: "no-store" });
+        if (resp.ok) {
+          const payload = await resp.json();
+          availableMaps = payload.maps || {};
+          if (forceReload && latestData && latestData.mapId) {
+            currentLoadedMapUrl = null;
+            applyZoneImage(latestData.mapId);
+          }
+        }
+      } catch (_e) {
+        // Silencioso si aun no responde
+      }
+    }
+
+    function updateMapStatusPill(mapId, hasImage) {
+      const pill = document.getElementById("mapStatusPill");
+      if (!mapId) {
+        pill.textContent = "ID: --";
+        pill.className = "map-status-pill";
+        return;
+      }
+      pill.textContent = hasImage ? `Mapa ${mapId}` : `Grilla ${mapId}`;
+      pill.className = "map-status-pill" + (hasImage ? " img-ok" : "");
+    }
+
+    function applyZoneImage(mapId) {
+      if (!mapId) {
+        updateMapStatusPill(null, false);
+        return;
+      }
+      const key = String(mapId);
+      const url = availableMaps[key] || null;
+      if (key === currentLoadedMapId && url === currentLoadedMapUrl) return;
+
+      currentLoadedMapId = key;
+      currentLoadedMapUrl = url;
+
+      if (!url) {
+        if (mapImageOverlay) {
+          map.removeLayer(mapImageOverlay);
+          mapImageOverlay = null;
+        }
+        updateMapStatusPill(mapId, false);
+        return;
+      }
+
+      const img = new Image();
+      img.onload = () => {
+        if (currentLoadedMapId !== key) return;
+        if (mapImageOverlay) map.removeLayer(mapImageOverlay);
+        mapImageOverlay = L.imageOverlay(url, BOUNDS).addTo(map);
+        mapImageOverlay.bringToBack();
+        updateMapStatusPill(mapId, true);
+      };
+      img.onerror = () => {
+        if (currentLoadedMapId !== key) return;
+        if (mapImageOverlay) {
+          map.removeLayer(mapImageOverlay);
+          mapImageOverlay = null;
+        }
+        updateMapStatusPill(mapId, false);
+      };
+      img.src = url;
+    }
+
+    // --- Rastro suave (Breadcrumb trail) ---
+    function renderTrail() {
+      trailLayer.clearLayers();
+      if (!layerState.trail || trailPoints.length < 2) return;
+      const latlngs = trailPoints.map(p => wowToLatLng(p.x, p.y));
+      L.polyline(latlngs, {
+        color: "#5ec2ff",
+        weight: 3.5,
+        opacity: 0.72,
+        dashArray: "5 7",
+        lineCap: "round",
+        lineJoin: "round"
+      }).addTo(trailLayer);
+
+      const start = latlngs[0];
+      L.circleMarker(start, {
+        radius: 4,
+        color: "#ffffff",
+        weight: 1.5,
+        fillColor: "#5ec2ff",
+        fillOpacity: 0.9
+      }).addTo(trailLayer);
+    }
+
+    function pushTrailPoint(mapId, x, y, inInstance) {
+      if (inInstance || !mapId || typeof x !== "number" || typeof y !== "number") {
+        if (inInstance) {
+          trailPoints = [];
+          renderTrail();
+        }
+        return;
+      }
+      if (trailMapId !== mapId) {
+        trailMapId = mapId;
+        trailPoints = [{ x, y }];
+        renderTrail();
+        return;
+      }
+      const last = trailPoints[trailPoints.length - 1];
+      if (!last || Math.hypot(x - last.x, y - last.y) >= 0.002) {
+        trailPoints.push({ x, y });
+        if (trailPoints.length > 120) trailPoints.shift();
+        renderTrail();
+      }
+    }
+
+    // --- Pines tactiles propios (localStorage por mapId) ---
+    function loadAllCustomPins() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_PINS_KEY) || "{}");
+      } catch (_e) {
+        return {};
+      }
+    }
+
+    function saveAllCustomPins(allPins) {
+      try {
+        localStorage.setItem(STORAGE_PINS_KEY, JSON.stringify(allPins));
+      } catch (_e) {}
+    }
+
+    function getPinsForMap(mapId) {
+      if (!mapId) return [];
+      const all = loadAllCustomPins();
+      return Array.isArray(all[String(mapId)]) ? all[String(mapId)] : [];
+    }
+
+    function addCustomPin(mapId, x, y) {
+      if (!mapId) return;
+      const all = loadAllCustomPins();
+      const key = String(mapId);
+      const list = Array.isArray(all[key]) ? all[key] : [];
+      const pin = {
+        id: Date.now() + Math.floor(Math.random() * 1000),
+        label: `Marca #${list.length + 1}`,
+        x,
+        y
+      };
+      list.push(pin);
+      all[key] = list;
+      saveAllCustomPins(all);
+      renderCustomPins(mapId, pin.id);
+      showToast(`Pin añadido (${(x * 100).toFixed(1)}, ${(y * 100).toFixed(1)})`);
+    }
+
+    window.deleteCustomPin = function(mapId, pinId) {
+      const all = loadAllCustomPins();
+      const key = String(mapId);
+      all[key] = (all[key] || []).filter(p => p.id !== pinId);
+      saveAllCustomPins(all);
+      renderCustomPins(mapId);
+      showToast("Pin eliminado");
+    };
+
+    window.renameCustomPin = function(mapId, pinId) {
+      const all = loadAllCustomPins();
+      const key = String(mapId);
+      const pin = (all[key] || []).find(p => p.id === pinId);
+      if (!pin) return;
+      const next = prompt("Nombre para este pin:", pin.label || "Marca");
+      if (next !== null && next.trim()) {
+        pin.label = next.trim().slice(0, 48);
+        saveAllCustomPins(all);
+        renderCustomPins(mapId, pinId);
+      }
+    };
+
+    function renderCustomPins(mapId, openPinId = null) {
+      customPinsLayer.clearLayers();
+      const pins = getPinsForMap(mapId);
+      document.getElementById("customPinCount").textContent = `${pins.length} ${pins.length === 1 ? "pin" : "pines"}`;
+      if (!layerState.customPins) return;
+
+      pins.forEach((p) => {
+        const icon = L.divIcon({
+          className: "",
+          iconSize: [26, 26],
+          iconAnchor: [13, 26],
+          popupAnchor: [0, -24],
+          html: `<div class="custom-pin"><div class="custom-pin-dot"></div></div>`
+        });
+        const distText = formatDistanceToPlayer(p.x, p.y);
+        const popupHtml = `
+          <div>
+            <b style="color:#e6a8ff;">${escapeHtml(p.label)}</b>
+            <div style="font-size:0.78rem; color:#9eb0c7; margin-top:3px;">
+              Coords: ${(p.x * 100).toFixed(1)}, ${(p.y * 100).toFixed(1)}<br/>
+              Distancia: <b style="color:#f3d796;">${escapeHtml(distText)}</b>
+            </div>
+            <div class="popup-btn-row">
+              <button class="popup-btn" onclick="window.setGpsTarget(${Number(mapId)}, ${p.x}, ${p.y}, '${escapeHtml(p.label).replace(/'/g, "\\'")}')">Ruta GPS</button>
+              <button class="popup-btn" onclick="window.renameCustomPin(${Number(mapId)}, ${p.id})">Renombrar</button>
+              <button class="popup-btn danger" onclick="window.deleteCustomPin(${Number(mapId)}, ${p.id})">Borrar</button>
+            </div>
+          </div>
+        `;
+        const m = L.marker(wowToLatLng(p.x, p.y), { icon })
+          .bindPopup(popupHtml)
+          .addTo(customPinsLayer);
+        if (openPinId && p.id === openPinId) {
+          m.openPopup();
+        }
+      });
+    }
+
+    // Long-press tactil (iPad/movil) + clic derecho (PC) para dejar pines propios
+    let longPressTimer = null;
+    let longPressStart = null;
+    const mapContainer = map.getContainer();
+
+    mapContainer.addEventListener("touchstart", (ev) => {
+      if (ev.touches.length !== 1) {
+        clearTimeout(longPressTimer);
+        return;
+      }
+      const touch = ev.touches[0];
+      longPressStart = { x: touch.clientX, y: touch.clientY };
+      clearTimeout(longPressTimer);
+      longPressTimer = setTimeout(() => {
+        const activeId = getDisplayedMapId();
+        if (!activeId) return;
+        const rect = mapContainer.getBoundingClientRect();
+        const pt = L.point(touch.clientX - rect.left, touch.clientY - rect.top);
+        const latlng = map.containerPointToLatLng(pt);
+        const wow = latLngToWow(latlng.lat, latlng.lng);
+        addCustomPin(activeId, wow.x, wow.y);
+      }, 540);
+    }, { passive: true });
+
+    mapContainer.addEventListener("touchmove", (ev) => {
+      if (!longPressStart || ev.touches.length !== 1) {
+        clearTimeout(longPressTimer);
+        return;
+      }
+      const touch = ev.touches[0];
+      if (Math.hypot(touch.clientX - longPressStart.x, touch.clientY - longPressStart.y) > 10) {
+        clearTimeout(longPressTimer);
+      }
+    }, { passive: true });
+
+    mapContainer.addEventListener("touchend", () => clearTimeout(longPressTimer), { passive: true });
+    mapContainer.addEventListener("touchcancel", () => clearTimeout(longPressTimer), { passive: true });
+
+    map.on("contextmenu", (ev) => {
+      const activeId = getDisplayedMapId();
+      if (!activeId) return;
+      const wow = latLngToWow(ev.latlng.lat, ev.latlng.lng);
+      addCustomPin(activeId, wow.x, wow.y);
+    });
+
+    // Desactivar seguimiento automatico si el usuario arrastra manualmente el mapa
+    map.on("dragstart", () => {
+      if (followMode) {
+        followMode = false;
+        document.getElementById("btnFollow").classList.remove("active");
+      }
+    });
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function getQuestGreenRange(playerLevel) {
+      if (playerLevel <= 9) return 5;
+      if (playerLevel <= 49) return Math.floor(playerLevel / 10) + 5;
+      if (playerLevel <= 59) return 11;
+      return 12;
+    }
+
+    function getQuestDifficulty(quest, playerLevel) {
+      const valid = ["gray", "green", "yellow", "orange", "red"];
+      if (quest.difficulty && valid.includes(quest.difficulty)) {
+        return quest.difficulty;
+      }
+      const qLvl = Number(quest.level);
+      const pLvl = Number(playerLevel);
+      if (!qLvl || !pLvl) return "yellow";
+
+      const diff = qLvl - pLvl;
+      if (diff >= 5) return "red";
+      if (diff >= 3) return "orange";
+      if (diff >= -2) return "yellow";
+      if (-diff <= getQuestGreenRange(pLvl)) return "green";
+      return "gray";
+    }
+
+    const CLASS_CATEGORIES = new Set([
+      "guerrero", "warrior", "cazador", "hunter", "mago", "mage",
+      "pícaro", "picaro", "rogue", "sacerdote", "priest", "chamán", "chaman", "shaman",
+      "brujo", "warlock", "druida", "druid", "paladín", "paladin"
+    ]);
+    const SEASONAL_CATEGORIES = new Set([
+      "estacional", "seasonal", "festival de invierno", "winter veil",
+      "festival lunar", "lunar festival", "amor en el aire", "jardín noble",
+      "semana de los niños", "festival del fuego", "fiesta de la cerveza",
+      "halloween", "hallow's end", "feria de la luna negra", "darkmoon faire"
+    ]);
+
+    function isClassQuest(q) {
+      const cat = (q.category || "").toLowerCase().trim();
+      return CLASS_CATEGORIES.has(cat);
+    }
+
+    function isSeasonalQuest(q) {
+      const cat = (q.category || "").toLowerCase().trim();
+      if (SEASONAL_CATEGORIES.has(cat)) return true;
+      return cat.includes("estacional") || cat.includes("festival") || cat.includes("evento");
+    }
+
+    function formatCopper(copper) {
+      const cTotal = Math.max(0, Math.floor(Number(copper) || 0));
+      const g = Math.floor(cTotal / 10000);
+      const s = Math.floor((cTotal % 10000) / 100);
+      const c = cTotal % 100;
+      const parts = [];
+      if (g > 0) parts.push(`${g}o`);
+      if (s > 0 || g > 0) parts.push(`${s}p`);
+      parts.push(`${c}c`);
+      return parts.join(" ");
+    }
+
+    function renderBags(bags) {
+      const pill = document.getElementById("bagPill");
+      const pillText = document.getElementById("bagPillText");
+      const mobileBagBtn = document.getElementById("btnMobileBags");
+      const mobileBagBadge = document.getElementById("mobileBagBadge");
+      const freeLabel = document.getElementById("bagsFreeLabel");
+      const moneyLabel = document.getElementById("bagsMoneyLabel");
+      const junkLabel = document.getElementById("bagsJunkLabel");
+      const barFill = document.getElementById("bagsBarFill");
+      const listEl = document.getElementById("bagsList");
+
+      if (!bags || !bags.total) {
+        pill.className = "bag-pill";
+        pillText.textContent = "--";
+        if (mobileBagBadge) mobileBagBadge.textContent = "--";
+        if (mobileBagBtn) { mobileBagBtn.classList.remove("warn", "full"); }
+        freeLabel.textContent = "Sin datos de bolsas (haz /ac r)";
+        moneyLabel.textContent = "--";
+        junkLabel.textContent = "Grises: --";
+        barFill.style.width = "0%";
+        listEl.innerHTML = `<div style="padding:14px; text-align:center; opacity:0.65; font-size:0.82rem;">Ejecuta <b>/ac r</b> en WoW para leer tus bolsas.</div>`;
+        return;
+      }
+
+      const free = Number(bags.free) || 0;
+      const total = Number(bags.total) || 1;
+      const used = Math.max(0, total - free);
+      const pct = Math.min(100, Math.round((used / total) * 100));
+
+      pillText.textContent = `${free}/${total}`;
+      if (mobileBagBadge) mobileBagBadge.textContent = `${free}/${total}`;
+      let stateCls = "";
+      if (free <= 2) stateCls = "full";
+      else if (free <= 6) stateCls = "warn";
+
+      pill.className = "bag-pill" + (stateCls ? ` ${stateCls}` : "");
+      if (mobileBagBtn) {
+        mobileBagBtn.classList.toggle("warn", stateCls === "warn");
+        mobileBagBtn.classList.toggle("full", stateCls === "full");
+      }
+      barFill.className = "bags-bar-fill" + (stateCls ? ` ${stateCls}` : "");
+      barFill.style.width = `${pct}%`;
+
+      freeLabel.textContent = `${free} libres de ${total} (${used} ocupados)`;
+      moneyLabel.textContent = formatCopper(bags.money);
+      junkLabel.textContent = bags.junkCount > 0
+        ? `Grises vendibles: ${bags.junkCount} (${formatCopper(bags.junkCopper)})`
+        : "Sin basura gris en bolsas";
+
+      const filterText = (document.getElementById("bagSearch").value || "").toLowerCase().trim();
+      const rawItems = Array.isArray(bags.items) ? bags.items : [];
+      // Agrupar objetos iguales por id para vista mas limpia
+      const merged = new Map();
+      rawItems.forEach((it) => {
+        const key = `${it.id}_${it.quality}`;
+        if (!merged.has(key)) {
+          merged.set(key, { ...it });
+        } else {
+          merged.get(key).count += (Number(it.count) || 1);
+        }
+      });
+
+      const items = Array.from(merged.values())
+        .filter(it => !filterText || (it.name || "").toLowerCase().includes(filterText))
+        .sort((a, b) => (a.quality - b.quality) || (a.name || "").localeCompare(b.name || "", "es"));
+
+      if (items.length === 0) {
+        listEl.innerHTML = `<div style="padding:14px; text-align:center; opacity:0.65; font-size:0.82rem;">Sin objetos que coincidan.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = items.map((it) => {
+        const qCls = `item-q${Math.max(0, Math.min(5, Number(it.quality) || 1))}`;
+        const val = it.sellPrice > 0 ? `<span class="bag-item-price">${formatCopper(it.sellPrice * it.count)}</span>` : "";
+        return `
+          <div class="bag-item-row">
+            <span class="bag-item-name ${qCls}">${escapeHtml(it.name)}${it.count > 1 ? ` ×${it.count}` : ""}</span>
+            ${val}
+          </div>
+        `;
+      }).join("");
+    }
+
+    function isQuestInCurrentZone(q) {
+      const displayId = getDisplayedMapId();
+      if (!displayId) return false;
+      if (!previewMap && typeof q.x === "number" && typeof q.y === "number") return true;
+      if (q.targetMapId && Number(q.targetMapId) === Number(displayId)) return true;
+      if (!previewMap && latestData && latestData.zone && q.targetZone && q.targetZone.toLowerCase() === latestData.zone.toLowerCase()) return true;
+      return false;
+    }
+
+    function getQuestCoordsForMap(q, displayMapId) {
+      if (!displayMapId) return null;
+      if (!previewMap && typeof q.x === "number" && typeof q.y === "number") {
+        return { x: q.x, y: q.y };
+      }
+      if (q.targetMapId && Number(q.targetMapId) === Number(displayMapId) && typeof q.targetX === "number" && typeof q.targetY === "number") {
+        return { x: q.targetX, y: q.targetY };
+      }
+      return null;
+    }
+
+    function renderQuests(quests) {
+      const questList = document.getElementById("questList");
+      const questCount = document.getElementById("questCount");
+      const filterText = (document.getElementById("questSearch").value || "").toLowerCase().trim();
+      const playerLevel = latestData ? latestData.level : 0;
+      const displayMapId = getDisplayedMapId();
+
+      questActiveLayer.clearLayers();
+      questDoneLayer.clearLayers();
+      questMarkersById.clear();
+      questList.innerHTML = "";
+
+      const filtered = quests.filter((q) => {
+        if (questFilterMode === "zone" && !isQuestInCurrentZone(q)) return false;
+        if (questFilterMode === "active" && q.complete) return false;
+        if (questFilterMode === "done" && !q.complete) return false;
+        if (questFilterMode === "class" && !isClassQuest(q)) return false;
+        if (questFilterMode === "seasonal" && !isSeasonalQuest(q)) return false;
+        if (!filterText) return true;
+        return (
+          (q.title || "").toLowerCase().includes(filterText) ||
+          (q.targetZone || "").toLowerCase().includes(filterText) ||
+          (q.category || "").toLowerCase().includes(filterText) ||
+          (q.objectives || []).some(o => (o.text || "").toLowerCase().includes(filterText))
+        );
+      });
+      questCount.textContent = filtered.length;
+      const mobileQBadge = document.getElementById("mobileQuestBadge");
+      if (mobileQBadge) mobileQBadge.textContent = quests.length;
+
+      if (filtered.length === 0) {
+        questList.innerHTML = `<div style="padding:14px; text-align:center; opacity:0.65; font-size:0.85rem;">Sin misiones para mostrar.</div>`;
+        return;
+      }
+
+      // Agrupar misiones por categoria especial (Clase / Estacional) o por zona real
+      const groupMap = new Map();
+      filtered.forEach((q) => {
+        const specialClass = isClassQuest(q);
+        const specialSeasonal = isSeasonalQuest(q);
+        const zName = (specialClass || specialSeasonal)
+          ? (q.category || q.targetZone || "Otras misiones")
+          : (q.targetZone || q.category || "Otras misiones");
+        if (!groupMap.has(zName)) {
+          groupMap.set(zName, {
+            zoneName: zName,
+            mapId: (specialClass || specialSeasonal) ? null : (q.targetMapId ? Number(q.targetMapId) : null),
+            kind: specialClass ? "class" : (specialSeasonal ? "seasonal" : "zone"),
+            quests: []
+          });
+        }
+        const grp = groupMap.get(zName);
+        if (grp.kind === "zone" && !grp.mapId && q.targetMapId) grp.mapId = Number(q.targetMapId);
+        grp.quests.push(q);
+      });
+
+      const realMapId = latestData && latestData.mapId ? Number(latestData.mapId) : null;
+      const groups = Array.from(groupMap.values()).sort((a, b) => {
+        const aDisp = displayMapId && a.mapId === Number(displayMapId) ? 0 : 1;
+        const bDisp = displayMapId && b.mapId === Number(displayMapId) ? 0 : 1;
+        if (aDisp !== bDisp) return aDisp - bDisp;
+        const aReal = realMapId && a.mapId === realMapId ? 0 : 1;
+        const bReal = realMapId && b.mapId === realMapId ? 0 : 1;
+        if (aReal !== bReal) return aReal - bReal;
+        const kindRank = (k) => k === "zone" ? 0 : (k === "class" ? 1 : 2);
+        if (kindRank(a.kind) !== kindRank(b.kind)) return kindRank(a.kind) - kindRank(b.kind);
+        return a.zoneName.localeCompare(b.zoneName, "es");
+      });
+
+      groups.forEach((grp) => {
+        const isGroupDisplayed = !!(displayMapId && grp.mapId === Number(displayMapId));
+        const isGroupRemote = !!(grp.mapId && (!displayMapId || grp.mapId !== Number(displayMapId)));
+
+        const groupEl = document.createElement("div");
+        groupEl.className = "quest-group" + (collapsedQuestGroups.has(grp.zoneName) ? " collapsed" : "");
+
+        const headerEl = document.createElement("div");
+        headerEl.className = "quest-group-header" + (isGroupDisplayed ? " current-zone" : "");
+        headerEl.innerHTML = `
+          <span class="quest-group-caret">▾</span>
+          <span>${escapeHtml(grp.zoneName)}</span>
+          <span class="quest-group-count">${grp.quests.length}</span>
+          ${isGroupRemote ? '<span class="quest-group-map-btn">Ver mapa</span>' : ''}
+        `;
+        headerEl.onclick = (ev) => {
+          if (ev.target.closest(".quest-group-map-btn") && grp.mapId) {
+            if (isCompactScreen()) closeQuestPanel();
+            enterPreviewMap(grp.mapId, grp.zoneName);
+            return;
+          }
+          if (collapsedQuestGroups.has(grp.zoneName)) {
+            collapsedQuestGroups.delete(grp.zoneName);
+            groupEl.classList.remove("collapsed");
+          } else {
+            collapsedQuestGroups.add(grp.zoneName);
+            groupEl.classList.add("collapsed");
+          }
+        };
+
+        const bodyEl = document.createElement("div");
+        bodyEl.className = "quest-group-body";
+
+        grp.quests.forEach((q) => {
+          const diff = getQuestDifficulty(q, playerLevel);
+          const pinCoords = getQuestCoordsForMap(q, displayMapId);
+          const isRemoteZone = !!(q.targetMapId && displayMapId && Number(q.targetMapId) !== Number(displayMapId));
+          const extraMeta = grp.kind !== "zone"
+            ? (q.targetZone || "")
+            : (q.category && q.category.toLowerCase() !== grp.zoneName.toLowerCase() ? q.category : "");
+
+          let marker = null;
+          if (pinCoords) {
+            const qlatlng = wowToLatLng(pinCoords.x, pinCoords.y);
+            const qIcon = L.divIcon({
+              className: "",
+              iconSize: [28, 28],
+              iconAnchor: [14, 14],
+              html: `<div class="quest-pin ${q.complete ? "done" : ""}">${q.complete ? "?" : "!"}</div>`
+            });
+            const objHtml = (q.objectives || [])
+              .map(o => `<div style="margin-top:3px; opacity:${o.finished ? 0.6 : 1};">${o.finished ? "✓" : "•"} ${escapeHtml(o.text)}</div>`)
+              .join("");
+            const distPart = !previewMap ? ` · ${escapeHtml(formatDistanceToPlayer(pinCoords.x, pinCoords.y))}` : "";
+            const distHtml = `<div style="margin-top:5px; font-size:0.75rem; color:#9eb0c7;">Coords: ${(pinCoords.x * 100).toFixed(1)}, ${(pinCoords.y * 100).toFixed(1)}${distPart}</div>`;
+            const gpsAction = `<div class="popup-btn-row"><button class="popup-btn" onclick="window.setGpsTarget(${Number(displayMapId)}, ${pinCoords.x}, ${pinCoords.y}, '${escapeHtml(q.title).replace(/'/g, "\\'")}')">Trazar ruta GPS</button></div>`;
+            const targetLayer = q.complete ? questDoneLayer : questActiveLayer;
+            marker = L.marker(qlatlng, { icon: qIcon })
+              .bindPopup(`<b style="color:#f3d796;">${escapeHtml(q.title)}</b>${objHtml}${distHtml}${gpsAction}`)
+              .addTo(targetLayer);
+            questMarkersById.set(q.id, marker);
+          }
+
+          const tagHtml = marker
+            ? '<span class="quest-pin-tag">◎ Pin</span>'
+            : (isRemoteZone ? '<span class="quest-pin-tag remote">Ver mapa</span>' : '');
+
+          const item = document.createElement("div");
+          item.className = "quest-item";
+          item.innerHTML = `
+            <div class="quest-name">
+              <span class="quest-badge diff-${diff}">Nv.${q.level || "?"}</span>
+              ${q.complete ? '<span class="quest-badge done">✓ Lista</span>' : ''}
+              <span class="${diff === "gray" ? "quest-title-gray" : ""}">${escapeHtml(q.title)}</span>
+              ${tagHtml}
+            </div>
+            ${extraMeta ? `<div class="quest-zone-tag">${escapeHtml(extraMeta)}</div>` : ''}
+            ${(q.objectives || []).map(o => `<div class="quest-obj ${o.finished ? "done" : ""}">${escapeHtml(o.text)}</div>`).join("")}
+          `;
+          item.onclick = () => {
+            if (isRemoteZone) {
+              if (isCompactScreen()) closeQuestPanel();
+              enterPreviewMap(q.targetMapId, q.targetZone || grp.zoneName || `Zona ${q.targetMapId}`, q.id);
+              return;
+            }
+            if (marker) {
+              const visible = q.complete ? layerState.doneQuests : layerState.activeQuests;
+              if (!visible) {
+                showToast("Activa la capa de misiones en ◫ para ver el pin");
+                return;
+              }
+              if (isCompactScreen()) closeQuestPanel();
+              followMode = false;
+              document.getElementById("btnFollow").classList.remove("active");
+              map.flyTo(marker.getLatLng(), 3.5, { duration: 0.45 });
+              marker.openPopup();
+            } else if (isCompactScreen()) {
+              showToast("Esta misión no tiene coordenadas en este mapa");
+            }
+          };
+          bodyEl.appendChild(item);
+        });
+
+        groupEl.appendChild(headerEl);
+        groupEl.appendChild(bodyEl);
+        questList.appendChild(groupEl);
+      });
+    }
+
+    function renderParty(members) {
+      partyLayer.clearLayers();
+      if (!layerState.party) return;
+      members.forEach((m) => {
+        if (typeof m.x !== "number" || typeof m.y !== "number") return;
+        const icon = L.divIcon({
+          className: "",
+          iconSize: [14, 14],
+          iconAnchor: [7, 7],
+          html: `<div class="party-pin"></div>`
+        });
+        L.marker(wowToLatLng(m.x, m.y), { icon })
+          .bindPopup(`<b>${escapeHtml(m.name)}</b><br/><span style="opacity:0.75;">${escapeHtml(m.class || "Grupo")}</span>`)
+          .addTo(partyLayer);
+      });
+    }
+
+    function syncLayerVisibility() {
+      const toggle = (layer, on) => {
+        if (on && !map.hasLayer(layer)) layer.addTo(map);
+        if (!on && map.hasLayer(layer)) map.removeLayer(layer);
+      };
+      toggle(questActiveLayer, layerState.activeQuests);
+      toggle(questDoneLayer, layerState.doneQuests);
+      toggle(partyLayer, !previewMap && layerState.party);
+      toggle(customPinsLayer, layerState.customPins);
+      toggle(transportLayer, layerState.transport);
+      toggle(repairLayer, layerState.repair);
+      toggle(mailAuctionLayer, layerState.mailAuction);
+      toggle(classTrainersLayer, layerState.classTrainers);
+      toggle(profTrainersLayer, layerState.profTrainers);
+      toggle(zoneLinksLayer, layerState.zoneLinks);
+      toggle(trailLayer, !previewMap && layerState.trail);
+      toggle(gridLayer, layerState.grid);
+    }
+
+    function renderState(data) {
+      const prevMapId = latestData ? latestData.mapId : null;
+      const prevQuestsLen = latestData && Array.isArray(latestData.quests) ? latestData.quests.length : -1;
+      const prevSource = latestData ? latestData.source : null;
+      const questsChanged = (prevMapId !== data.mapId) || (prevQuestsLen !== (data.quests ? data.quests.length : 0)) || (prevSource !== data.source) || data.source !== "pixel";
+      latestData = data;
+      const dot = document.getElementById("statusDot");
+      const zoneTitle = document.getElementById("zoneTitle");
+      const subZoneText = document.getElementById("subZoneText");
+      const liveBadge = document.getElementById("liveBadge");
+      const coordsText = document.getElementById("coordsText");
+      const demoBar = document.getElementById("demoBar");
+
+      if (data.inInstance) {
+        dot.className = "dot warn";
+        liveBadge.className = "live-badge instance";
+        liveBadge.textContent = "En instancia";
+      } else if (data.demo) {
+        dot.className = "dot warn";
+        liveBadge.className = "live-badge";
+        liveBadge.textContent = "Demo";
+      } else if (data.source === "pixel") {
+        dot.className = data.inCombat ? "dot combat" : "dot live";
+        liveBadge.className = data.inCombat ? "live-badge combat" : "live-badge pixel";
+        liveBadge.textContent = data.inCombat ? "Combate · Vivo" : "En vivo (Pixel)";
+      } else {
+        dot.className = "dot ok";
+        liveBadge.className = "live-badge reload";
+        liveBadge.textContent = "Sincronizado (Reload)";
+      }
+
+      zoneTitle.textContent = data.inInstance ? `${data.zone} (Instancia)` : (data.zone || "Sin zona");
+      subZoneText.textContent = data.inInstance
+        ? "En instancia — última posición conocida"
+        : (data.hasQuestUpdate && data.source === "pixel"
+            ? `${data.subZone || data.player || "Personaje"} · /ac r para misiones`
+            : (data.subZone || `${data.player || "Personaje"}`));
+      demoBar.classList.toggle("visible", !!data.demo);
+
+      if (!data.demo && simInterval) {
+        clearInterval(simInterval);
+        simInterval = null;
+        document.getElementById("btnSimMove").textContent = "Simular ruta";
+      }
+
+      if (previewMap && data.mapId && Number(data.mapId) === Number(previewMap.mapId)) {
+        // Si el jugador entro fisicamente a la zona que estaba previsualizando, salir del modo vista previa
+        previewMap = null;
+        updatePreviewBanner();
+        syncLayerVisibility();
+      } else if (previewMap) {
+        updatePreviewBanner();
+      }
+
+      if (!previewMap) {
+        if (data.mapId !== prevMapId) {
+          fetchAvailableMaps().then(() => {
+            applyZoneImage(data.mapId);
+            renderTransport(data.mapId);
+            renderServices(data.mapId);
+            renderZoneLinks(data.mapId);
+            updateGpsGuidance();
+          });
+        } else {
+          applyZoneImage(data.mapId);
+          if (zoneLinksLayer.getLayers().length === 0) renderZoneLinks(data.mapId);
+          if (transportLayer.getLayers().length === 0 && layerState.transport) renderTransport(data.mapId);
+          if (repairLayer.getLayers().length === 0 && classTrainersLayer.getLayers().length === 0 && profTrainersLayer.getLayers().length === 0) {
+            renderServices(data.mapId);
+          }
+        }
+      }
+
+      if (typeof data.x === "number" && typeof data.y === "number") {
+        coordsText.textContent = `${(data.x * 100).toFixed(1)}, ${(data.y * 100).toFixed(1)}`;
+        const face = typeof data.facing === "number" ? data.facing : (targetPose ? targetPose.facing : 0);
+        targetPose = { mapId: data.mapId, x: data.x, y: data.y, facing: face };
+        if (!renderPose || renderPose.mapId !== data.mapId) {
+          renderPose = { ...targetPose };
+          applyRenderedPose();
+        }
+        pushTrailPoint(data.mapId, data.x, data.y, data.inInstance);
+      } else {
+        coordsText.textContent = data.inInstance ? "Restringido" : "-- , --";
+        pushTrailPoint(data.mapId, null, null, data.inInstance);
+      }
+
+      if (questsChanged) {
+        renderQuests(Array.isArray(data.quests) ? data.quests : []);
+        renderBags(data.bags);
+        if (!previewMap) {
+          renderParty(Array.isArray(data.party) ? data.party : []);
+          renderCustomPins(data.mapId);
+        }
+      }
+    }
+
+    // --- Eventos UI ---
+    document.getElementById("questSearch").addEventListener("input", () => {
+      if (latestData) renderQuests(Array.isArray(latestData.quests) ? latestData.quests : []);
+    });
+
+    document.getElementById("questFilterPills").addEventListener("click", (ev) => {
+      const btn = ev.target.closest(".filter-pill");
+      if (!btn) return;
+      questFilterMode = btn.dataset.filter || "all";
+      document.querySelectorAll(".filter-pill").forEach(b => b.classList.toggle("active", b === btn));
+      if (latestData) renderQuests(Array.isArray(latestData.quests) ? latestData.quests : []);
+    });
+
+    const questPanelEl = document.getElementById("questPanel");
+    const bagsPopover = document.getElementById("bagsPopover");
+    const layersPopover = document.getElementById("layersPopover");
+    const mobileBackdrop = document.getElementById("mobileModalBackdrop");
+    const btnMobileQuests = document.getElementById("btnMobileQuests");
+    const btnMobileBags = document.getElementById("btnMobileBags");
+
+    function syncMobileModalUI() {
+      const questsOpen = !questPanelEl.classList.contains("hidden");
+      const bagsOpen = bagsPopover.classList.contains("open");
+      const compact = isCompactScreen();
+      if (mobileBackdrop) {
+        mobileBackdrop.classList.toggle("open", compact && (questsOpen || bagsOpen));
+      }
+      if (btnMobileQuests) btnMobileQuests.classList.toggle("active", compact && questsOpen);
+      if (btnMobileBags) btnMobileBags.classList.toggle("active", compact && bagsOpen);
+    }
+
+    function closeQuestPanel() {
+      questPanelEl.classList.add("hidden");
+      syncMobileModalUI();
+    }
+
+    function openQuestPanel() {
+      if (isCompactScreen()) {
+        bagsPopover.classList.remove("open");
+        layersPopover.classList.remove("open");
+        document.getElementById("btnLayers").classList.remove("active");
+      }
+      questPanelEl.classList.remove("hidden");
+      syncMobileModalUI();
+    }
+
+    function closeBagsModal() {
+      bagsPopover.classList.remove("open");
+      syncMobileModalUI();
+    }
+
+    function openBagsModal() {
+      if (isCompactScreen()) {
+        questPanelEl.classList.add("hidden");
+        layersPopover.classList.remove("open");
+        document.getElementById("btnLayers").classList.remove("active");
+      }
+      bagsPopover.classList.add("open");
+      if (latestData) renderBags(latestData.bags);
+      syncMobileModalUI();
+    }
+
+    function closeAllMobileModals() {
+      if (isCompactScreen()) questPanelEl.classList.add("hidden");
+      bagsPopover.classList.remove("open");
+      layersPopover.classList.remove("open");
+      document.getElementById("btnLayers").classList.remove("active");
+      syncMobileModalUI();
+    }
+
+    document.getElementById("btnTogglePanel").onclick = () => {
+      if (questPanelEl.classList.contains("hidden")) openQuestPanel();
+      else closeQuestPanel();
+      setTimeout(() => {
+        if (!followMode || previewMap) fitMapCentered(true);
+        else if (lastPlayerLatLng) panToVisibleCenter(lastPlayerLatLng, true);
+      }, 260);
+    };
+
+    document.getElementById("btnCloseQuests").onclick = () => closeQuestPanel();
+    btnMobileQuests.onclick = () => {
+      if (questPanelEl.classList.contains("hidden")) openQuestPanel();
+      else closeQuestPanel();
+    };
+    btnMobileBags.onclick = () => {
+      if (bagsPopover.classList.contains("open")) closeBagsModal();
+      else openBagsModal();
+    };
+    mobileBackdrop.onclick = () => closeAllMobileModals();
+
+    document.getElementById("btnFollow").onclick = () => {
+      if (previewMap) {
+        exitPreviewMap(true);
+        return;
+      }
+      followMode = true;
+      document.getElementById("btnFollow").classList.add("active");
+      if (lastPlayerLatLng) panToVisibleCenter(lastPlayerLatLng, true);
+    };
+
+    document.getElementById("btnExitPreview").onclick = () => exitPreviewMap(true);
+
+    document.getElementById("btnPreviewUp").onclick = () => {
+      const dispId = getDisplayedMapId();
+      if (!dispId) return;
+      const parentId = getParentMapId(dispId);
+      enterPreviewMap(parentId, ZONE_NAMES[parentId] || `Mapa ${parentId}`);
+    };
+
+    document.getElementById("btnWorldZoom").onclick = () => {
+      const dispId = getDisplayedMapId();
+      if (!dispId) return;
+      const parentId = getParentMapId(dispId);
+      enterPreviewMap(parentId, ZONE_NAMES[parentId] || `Mapa ${parentId}`);
+    };
+
+    document.getElementById("btnLayers").onclick = (e) => {
+      const willOpen = !layersPopover.classList.contains("open");
+      if (willOpen && isCompactScreen()) {
+        questPanelEl.classList.add("hidden");
+        bagsPopover.classList.remove("open");
+      }
+      const open = layersPopover.classList.toggle("open", willOpen);
+      e.currentTarget.classList.toggle("active", open);
+      syncMobileModalUI();
+    };
+
+    const bindLayerCheck = (id, key, onChange) => {
+      document.getElementById(id).addEventListener("change", (e) => {
+        layerState[key] = e.target.checked;
+        syncLayerVisibility();
+        if (onChange) onChange();
+      });
+    };
+    bindLayerCheck("chkActiveQuests", "activeQuests");
+    bindLayerCheck("chkDoneQuests", "doneQuests");
+    bindLayerCheck("chkParty", "party", () => latestData && renderParty(latestData.party || []));
+    bindLayerCheck("chkCustomPins", "customPins", () => latestData && renderCustomPins(getDisplayedMapId()));
+    bindLayerCheck("chkTransport", "transport", () => renderTransport(getDisplayedMapId()));
+    bindLayerCheck("chkRepair", "repair", () => renderServices(getDisplayedMapId()));
+    bindLayerCheck("chkMailAuction", "mailAuction", () => renderServices(getDisplayedMapId()));
+    bindLayerCheck("chkClassTrainers", "classTrainers", () => renderServices(getDisplayedMapId()));
+    bindLayerCheck("chkProfTrainers", "profTrainers", () => renderServices(getDisplayedMapId()));
+    bindLayerCheck("chkZoneLinks", "zoneLinks", () => renderZoneLinks(getDisplayedMapId()));
+    bindLayerCheck("chkTrail", "trail", () => renderTrail());
+
+    document.getElementById("btnClearGps").onclick = () => clearGpsTarget(false);
+    bindLayerCheck("chkGrid", "grid");
+
+    document.getElementById("btnClearTrail").onclick = () => {
+      trailPoints = latestData && typeof latestData.x === "number" ? [{ x: latestData.x, y: latestData.y }] : [];
+      renderTrail();
+      showToast("Rastro limpiado");
+    };
+
+    document.getElementById("btnRefreshMaps").onclick = async () => {
+      await fetchAvailableMaps(true);
+      const dispId = getDisplayedMapId();
+      if (dispId) {
+        currentLoadedMapUrl = null;
+        applyZoneImage(dispId);
+      }
+      const has = dispId && availableMaps[String(dispId)];
+      showToast(has ? `Mapa ${dispId} cargado` : "Sin imagen aún para esta zona");
+    };
+
+    document.getElementById("bagSearch").addEventListener("input", () => {
+      if (latestData) renderBags(latestData.bags);
+    });
+
+    document.getElementById("bagPill").onclick = () => {
+      if (bagsPopover.classList.contains("open")) closeBagsModal();
+      else openBagsModal();
+    };
+    document.getElementById("btnCloseBags").onclick = () => closeBagsModal();
+
+    const aboutModal = document.getElementById("aboutModal");
+    document.getElementById("btnAbout").onclick = () => aboutModal.classList.add("open");
+    document.getElementById("btnCloseAbout").onclick = () => aboutModal.classList.remove("open");
+    aboutModal.onclick = (ev) => {
+      if (ev.target === aboutModal) aboutModal.classList.remove("open");
+    };
+
+    const toggleCinema = (on) => {
+      document.body.classList.toggle("cinema-mode", on);
+      if (on) {
+        layersPopover.classList.remove("open");
+        bagsPopover.classList.remove("open");
+        aboutModal.classList.remove("open");
+        if (isCompactScreen()) questPanelEl.classList.add("hidden");
+        document.getElementById("btnLayers").classList.remove("active");
+        syncMobileModalUI();
+      }
+      setTimeout(() => {
+        if (!followMode || previewMap) fitMapCentered(true);
+        else if (lastPlayerLatLng) panToVisibleCenter(lastPlayerLatLng, true);
+      }, 240);
+    };
+    document.getElementById("btnCinema").onclick = () => toggleCinema(true);
+    document.getElementById("btnCinemaExit").onclick = () => toggleCinema(false);
+
+    document.getElementById("btnTheme").onclick = () => {
+      document.body.classList.toggle("theme-parchment");
+      drawGrid();
+    };
+
+    // Simulador de movimiento en Modo Demo
+    document.getElementById("btnSimMove").onclick = (e) => {
+      if (simInterval) {
+        clearInterval(simInterval);
+        simInterval = null;
+        e.currentTarget.textContent = "Simular ruta";
+        return;
+      }
+      let t = 0;
+      e.currentTarget.textContent = "Detener";
+      simInterval = setInterval(() => {
+        if (!latestData || !latestData.demo) return;
+        t += 0.12;
+        const cx = 0.48 + Math.cos(t) * 0.08;
+        const cy = 0.40 + Math.sin(t) * 0.08;
+        const dx = -Math.sin(t);
+        const dy = Math.cos(t);
+        const facing = Math.atan2(-dx, -dy);
+        renderState({ ...latestData, x: cx, y: cy, facing });
+      }, 250);
+    };
+
+    // --- Conexion inteligente WebSocket (heartbeat, backoff, visibilitychange para Safari iPadOS) ---
+    let activeWs = null;
+    let wsReconnectTimer = null;
+    let wsHeartbeatTimer = null;
+    let wsLastMsgTs = 0;
+    let wsRetryDelay = 1000;
+    let disconnectShowTimer = null;
+    let intentionalClose = false;
+    let wakeLockSentinel = null;
+
+    // Control del Splash Screen inicial (minimo 850 ms para lucir el logo, maximo 2.5 s)
+    const splashStartTs = Date.now();
+    let splashDismissed = false;
+    function dismissSplash() {
+      if (splashDismissed) return;
+      splashDismissed = true;
+      const elapsed = Date.now() - splashStartTs;
+      const wait = Math.max(0, 850 - elapsed);
+      setTimeout(() => {
+        document.getElementById("splashOverlay").classList.add("fade-out");
+      }, wait);
+    }
+    setTimeout(dismissSplash, 2400);
+
+    function requestScreenWakeLock() {
+      if ("wakeLock" in navigator && !intentionalClose) {
+        navigator.wakeLock.request("screen").then((s) => { wakeLockSentinel = s; }).catch(() => {});
+      }
+    }
+
+    function releaseScreenWakeLock() {
+      if (wakeLockSentinel) {
+        wakeLockSentinel.release().catch(() => {});
+        wakeLockSentinel = null;
+      }
+    }
+
+    function closeLiveSession() {
+      intentionalClose = true;
+      stopWsTimers();
+      setDisconnectedUI(false);
+      releaseScreenWakeLock();
+      if (activeWs) {
+        try { activeWs.onclose = null; activeWs.close(); } catch (_e) {}
+        activeWs = null;
+      }
+      document.getElementById("closedOverlay").classList.add("visible");
+      // Intentar cerrar la ventana/pestana si el navegador lo permite
+      try { window.close(); } catch (_e) {}
+    }
+
+    function resumeLiveSession() {
+      intentionalClose = false;
+      wsRetryDelay = 1000;
+      document.getElementById("closedOverlay").classList.remove("visible");
+      requestScreenWakeLock();
+      connectWS(true);
+    }
+
+    function setDisconnectedUI(disconnected, reasonText = "Sin conexión al PC") {
+      const bar = document.getElementById("reconnectBar");
+      const txt = document.getElementById("reconnectText");
+      if (!disconnected || intentionalClose) {
+        clearTimeout(disconnectShowTimer);
+        bar.classList.remove("visible");
+        return;
+      }
+      txt.textContent = reasonText;
+      document.getElementById("statusDot").className = "dot";
+      clearTimeout(disconnectShowTimer);
+      disconnectShowTimer = setTimeout(() => bar.classList.add("visible"), 2200);
+    }
+
+    function stopWsTimers() {
+      clearTimeout(wsReconnectTimer);
+      clearInterval(wsHeartbeatTimer);
+    }
+
+    function connectWS(force = false) {
+      if (intentionalClose) return;
+      if (force && activeWs) {
+        try { activeWs.onclose = null; activeWs.close(); } catch (_e) {}
+        activeWs = null;
+      }
+      if (activeWs && (activeWs.readyState === WebSocket.OPEN || activeWs.readyState === WebSocket.CONNECTING)) {
+        return;
+      }
+      stopWsTimers();
+
+      const proto = location.protocol === "https:" ? "wss" : "ws";
+      const ws = new WebSocket(`${proto}://${location.host}/ws`);
+      activeWs = ws;
+
+      ws.onopen = () => {
+        wsRetryDelay = 1000;
+        wsLastMsgTs = Date.now();
+        setDisconnectedUI(false);
+        const stEl = document.getElementById("splashStatus");
+        if (stEl) stEl.textContent = "Conectado · Cargando mapa...";
+        wsHeartbeatTimer = setInterval(() => {
+          if (intentionalClose || !activeWs || activeWs.readyState !== WebSocket.OPEN) return;
+          if (Date.now() - wsLastMsgTs > 14000) {
+            connectWS(true);
+            return;
+          }
+          try { activeWs.send("ping"); } catch (_e) { connectWS(true); }
+        }, 7000);
+      };
+
+      ws.onmessage = (ev) => {
+        wsLastMsgTs = Date.now();
+        setDisconnectedUI(false);
+        try {
+          const parsed = JSON.parse(ev.data);
+          if (parsed && parsed.type === "pong") return;
+          renderState(parsed);
+          dismissSplash();
+        } catch (_e) {}
+      };
+
+      ws.onerror = () => {
+        try { ws.close(); } catch (_e) {}
+      };
+
+      ws.onclose = () => {
+        if (activeWs === ws) activeWs = null;
+        stopWsTimers();
+        if (intentionalClose) return;
+        setDisconnectedUI(true, "Reconectando con el PC...");
+        document.getElementById("subZoneText").textContent = "Reconectando...";
+        const wait = wsRetryDelay;
+        wsRetryDelay = Math.min(5000, Math.round(wsRetryDelay * 1.5));
+        wsReconnectTimer = setTimeout(() => connectWS(false), wait);
+      };
+    }
+
+    document.getElementById("btnCloseSession").onclick = () => closeLiveSession();
+    document.getElementById("btnResumeSession").onclick = () => resumeLiveSession();
+
+    document.getElementById("btnForceReconnect").onclick = () => {
+      wsRetryDelay = 1000;
+      showToast("Reconectando...");
+      connectWS(true);
+    };
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && !intentionalClose) {
+        if (!activeWs || activeWs.readyState !== WebSocket.OPEN) {
+          wsRetryDelay = 1000;
+          connectWS(true);
+        } else {
+          try { activeWs.send("ping"); } catch (_e) { connectWS(true); }
+        }
+        requestScreenWakeLock();
+      }
+    });
+
+    window.addEventListener("online", () => {
+      if (intentionalClose) return;
+      wsRetryDelay = 1000;
+      connectWS(true);
+    });
+
+    fetchAvailableMaps().finally(() => connectWS(false));
+    requestScreenWakeLock();
+  </script>
+</body>
+</html>

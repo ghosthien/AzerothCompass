@@ -1,0 +1,1089 @@
+local ADDON_NAME, NS = ...
+NS = NS or {}
+NS.hasQuestUpdate = false
+local lastSavedQuestSig = nil
+local f = CreateFrame("Frame")
+
+local function SafeNum(v)
+    if type(v) ~= "number" then return nil end
+    if issecretvalue and issecretvalue(v) then return nil end
+    if v ~= v or math.abs(v) == math.huge then return nil end
+    return v
+end
+
+local function SafeStr(v)
+    if type(v) ~= "string" then return "" end
+    if issecretvalue and issecretvalue(v) then return "" end
+    return v
+end
+
+local function SafeBool(v)
+    if issecretvalue and issecretvalue(v) then return false end
+    return v and true or false
+end
+
+local function JsonEscape(str)
+    str = SafeStr(str)
+    str = str:gsub("\\", "\\\\")
+             :gsub('"', '\\"')
+             :gsub("\n", "\\n")
+             :gsub("\r", "\\r")
+             :gsub("\t", "\\t")
+    return '"' .. str .. '"'
+end
+
+local function FormatNum(n)
+    if not n then return "null" end
+    return string.format("%.4f", n)
+end
+
+local function FormatInt(n)
+    if not n then return "null" end
+    return tostring(math.floor(n))
+end
+
+local function GetQuestDifficultyTier(questLevel)
+    if not questLevel or questLevel <= 0 then
+        return "yellow"
+    end
+    if GetQuestDifficultyColor then
+        local ok, color = pcall(GetQuestDifficultyColor, questLevel)
+        if ok and type(color) == "table" then
+            local font = SafeStr(color.font):lower()
+            -- Buscar con prefijo "_" porque todas las fuentes empiezan por "questdifficulty_"
+            if font:find("_impossible", 1, true) then return "red" end
+            if font:find("_verydifficult", 1, true) then return "orange" end
+            if font:find("_difficult", 1, true) then return "yellow" end
+            if font:find("_standard", 1, true) then return "green" end
+            if font:find("_trivial", 1, true) then return "gray" end
+
+            local r, g, b = SafeNum(color.r), SafeNum(color.g), SafeNum(color.b)
+            if r and g and b then
+                if r < 0.6 and g < 0.6 and b < 0.6 then return "gray" end
+                if g >= 0.7 and r < 0.5 then return "green" end
+                if r >= 0.9 and g >= 0.8 and b < 0.3 then return "yellow" end
+                if r >= 0.9 and g >= 0.4 and g < 0.8 then return "orange" end
+                if r >= 0.9 and g < 0.3 then return "red" end
+            end
+        end
+    end
+    return ""
+end
+
+local function IndexQuestsOnMap(mapID, cache)
+    if not mapID then return {} end
+    if cache[mapID] then return cache[mapID] end
+
+    local indexed = {}
+    if C_QuestLog and C_QuestLog.GetQuestsOnMap then
+        local ok, list = pcall(C_QuestLog.GetQuestsOnMap, mapID)
+        if ok and type(list) == "table" then
+            for _, entry in ipairs(list) do
+                if type(entry) == "table" then
+                    local eqid = SafeNum(entry.questID)
+                    local ex = SafeNum(entry.x)
+                    local ey = SafeNum(entry.y)
+                    if eqid and eqid > 0 and ex and ey then
+                        indexed[math.floor(eqid)] = { x = ex, y = ey }
+                    end
+                end
+            end
+        end
+    end
+    cache[mapID] = indexed
+    return indexed
+end
+
+local function GetMapNameCached(mapID, nameCache)
+    if not mapID then return "" end
+    local key = math.floor(mapID)
+    if nameCache[key] ~= nil then return nameCache[key] end
+
+    local name = ""
+    if C_Map and C_Map.GetMapInfo then
+        local ok, minfo = pcall(C_Map.GetMapInfo, key)
+        if ok and type(minfo) == "table" and minfo.name then
+            name = SafeStr(minfo.name)
+        end
+    end
+    nameCache[key] = name
+    return name
+end
+
+local function CollectQuests(currentMapID, inInstance)
+    local quests = {}
+    if not C_QuestLog or not C_QuestLog.GetNumQuestLogEntries then
+        return quests
+    end
+
+    local okCount, numEntriesRaw = pcall(C_QuestLog.GetNumQuestLogEntries)
+    local numEntries = okCount and SafeNum(numEntriesRaw) or nil
+    if not numEntries or numEntries <= 0 then
+        return quests
+    end
+
+    local mapPinsCache = {}
+    local mapNamesCache = {}
+    local onCurrentMap = (not inInstance and currentMapID) and IndexQuestsOnMap(currentMapID, mapPinsCache) or {}
+    local currentHeader = ""
+
+    for i = 1, math.floor(numEntries) do
+        local okInfo, info = pcall(C_QuestLog.GetInfo, i)
+        if okInfo and type(info) == "table" then
+            local isHeader = SafeBool(info.isHeader)
+            local isHidden = SafeBool(info.isHidden)
+            if isHeader then
+                currentHeader = SafeStr(info.title)
+            elseif not isHidden then
+                local qid = SafeNum(info.questID)
+                if qid and qid > 0 then
+                    qid = math.floor(qid)
+                    local isComplete = false
+                    if C_QuestLog.IsComplete then
+                        local okComp, comp = pcall(C_QuestLog.IsComplete, qid)
+                        if okComp then isComplete = SafeBool(comp) end
+                    end
+
+                    local objectives = {}
+                    if C_QuestLog.GetQuestObjectives then
+                        local okObj, rawObjs = pcall(C_QuestLog.GetQuestObjectives, qid)
+                        if okObj and type(rawObjs) == "table" then
+                            for _, obj in ipairs(rawObjs) do
+                                if type(obj) == "table" then
+                                    local objText = SafeStr(obj.text)
+                                    if objText ~= "" then
+                                        table.insert(objectives, {
+                                            text = objText,
+                                            finished = SafeBool(obj.finished)
+                                        })
+                                    end
+                                end
+                            end
+                        end
+                    end
+
+                    local qx, qy = nil, nil
+                    local targetMapId, targetX, targetY = nil, nil, nil
+
+                    -- En instancias no consultamos coordenadas/waypoints por restricciones de Forever 1.60.2+
+                    if not inInstance then
+                        -- 1) Determinar SIEMPRE primero la zona real de la mision (GetQuestUiMapID)
+                        --    Evita que misiones de zonas vecinas (ej. Los Baldios en el borde de Durotar)
+                        --    queden mal etiquetadas como pertenecientes al mapa actual.
+                        if GetQuestUiMapID then
+                            local okQMap, qm = pcall(GetQuestUiMapID, qid)
+                            local sm = okQMap and SafeNum(qm) or nil
+                            if sm and sm > 0 then
+                                targetMapId = math.floor(sm)
+                            end
+                        end
+
+                        -- 2) Waypoint global (permite completar targetMapId / targetX / targetY)
+                        if C_QuestLog.GetNextWaypoint then
+                            local okGlobal, gMap, gx, gy = pcall(C_QuestLog.GetNextWaypoint, qid)
+                            if okGlobal then
+                                local sm = SafeNum(gMap)
+                                local sx, sy = SafeNum(gx), SafeNum(gy)
+                                if sm and sm > 0 then
+                                    sm = math.floor(sm)
+                                    targetMapId = targetMapId or sm
+                                    if sx and sy and targetMapId == sm then
+                                        targetX, targetY = sx, sy
+                                    end
+                                end
+                            end
+                        end
+
+                        -- 3) Pines nativos en la zona real de la mision (targetMapId)
+                        if targetMapId and not (targetX and targetY) then
+                            local targetPins = IndexQuestsOnMap(targetMapId, mapPinsCache)
+                            local tpin = targetPins[qid]
+                            if tpin then
+                                targetX, targetY = tpin.x, tpin.y
+                            end
+                        end
+
+                        -- 4) Coordenadas en el mapa actual SOLO si la mision pertenece a este mapa
+                        --    (o si el juego no reporto targetMapId)
+                        local curInt = currentMapID and math.floor(currentMapID) or nil
+                        if curInt and (not targetMapId or targetMapId == curInt) then
+                            if targetMapId == curInt and targetX and targetY then
+                                qx, qy = targetX, targetY
+                            else
+                                local pin = onCurrentMap[qid]
+                                if pin then
+                                    qx, qy = pin.x, pin.y
+                                    targetMapId = targetMapId or curInt
+                                    targetX, targetY = targetX or pin.x, targetY or pin.y
+                                elseif C_QuestLog.GetNextWaypointForMap then
+                                    local okWp, wx, wy = pcall(C_QuestLog.GetNextWaypointForMap, qid, curInt)
+                                    if okWp then
+                                        local sx, sy = SafeNum(wx), SafeNum(wy)
+                                        if sx and sy then
+                                            qx, qy = sx, sy
+                                            targetMapId = targetMapId or curInt
+                                            targetX, targetY = targetX or sx, targetY or sy
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+
+                    local level = math.floor(SafeNum(info.level) or 0)
+                    local targetZone = targetMapId and GetMapNameCached(targetMapId, mapNamesCache) or ""
+
+                    table.insert(quests, {
+                        id = qid,
+                        title = SafeStr(info.title),
+                        level = level,
+                        difficulty = GetQuestDifficultyTier(level),
+                        category = currentHeader,
+                        complete = isComplete,
+                        x = qx,
+                        y = qy,
+                        targetMapId = targetMapId,
+                        targetZone = targetZone,
+                        targetX = targetX,
+                        targetY = targetY,
+                        objectives = objectives
+                    })
+                end
+            end
+        end
+    end
+
+    return quests
+end
+
+local function CollectParty(currentMapID, inInstance)
+    local members = {}
+    if inInstance or not currentMapID or not C_Map or not C_Map.GetPlayerMapPosition then
+        return members
+    end
+
+    local okGroup, inGroup = pcall(IsInGroup)
+    if not okGroup or not SafeBool(inGroup) then
+        return members
+    end
+
+    local okRaid, isRaid = pcall(IsInRaid)
+    local okCount, countRaw = pcall(GetNumGroupMembers)
+    local count = (okCount and SafeNum(countRaw)) or 0
+    local prefix = (okRaid and SafeBool(isRaid)) and "raid" or "party"
+
+    for i = 1, math.floor(count) do
+        local unit = prefix .. i
+        local okExists, exists = pcall(UnitExists, unit)
+        local okIsPlayer, isPlayer = pcall(UnitIsUnit, unit, "player")
+        if okExists and SafeBool(exists) and not (okIsPlayer and SafeBool(isPlayer)) then
+            local okPos, pos = pcall(C_Map.GetPlayerMapPosition, currentMapID, unit)
+            if okPos and pos and pos.GetXY then
+                local okXY, x, y = pcall(pos.GetXY, pos)
+                local ux, uy = SafeNum(x), SafeNum(y)
+                if okXY and ux and uy and (ux > 0 or uy > 0) then
+                    local okClass, _, classFile = pcall(UnitClass, unit)
+                    local okName, uName = pcall(UnitName, unit)
+                    table.insert(members, {
+                        name = okName and SafeStr(uName) or "",
+                        class = okClass and SafeStr(classFile) or "",
+                        x = ux,
+                        y = uy
+                    })
+                end
+            end
+        end
+    end
+    return members
+end
+
+local function CollectBags()
+    local totalSlots = 0
+    local freeSlots = 0
+    local junkCount = 0
+    local junkCopper = 0
+    local items = {}
+
+    if C_Container and C_Container.GetContainerNumSlots then
+        for bag = 0, 4 do
+            local okSlots, numSlotsRaw = pcall(C_Container.GetContainerNumSlots, bag)
+            local numSlots = okSlots and SafeNum(numSlotsRaw) or nil
+            if numSlots and numSlots > 0 then
+                numSlots = math.floor(numSlots)
+                totalSlots = totalSlots + numSlots
+                for slot = 1, numSlots do
+                    local okInfo, info = pcall(C_Container.GetContainerItemInfo, bag, slot)
+                    if okInfo and type(info) == "table" and SafeNum(info.itemID) then
+                        local itemID = math.floor(SafeNum(info.itemID))
+                        local count = math.floor(SafeNum(info.stackCount) or 1)
+                        local quality = SafeNum(info.quality)
+                        local itemName = SafeStr(info.itemName)
+                        local sellPrice = 0
+
+                        if C_Item and C_Item.GetItemInfo then
+                            local okI, n, _, q, _, _, _, _, _, _, _, sp = pcall(C_Item.GetItemInfo, itemID)
+                            if okI then
+                                if itemName == "" then itemName = SafeStr(n) end
+                                if not quality then quality = SafeNum(q) end
+                                sellPrice = math.floor(SafeNum(sp) or 0)
+                            end
+                        elseif GetItemInfo then
+                            local okI, n, _, q, _, _, _, _, _, _, _, sp = pcall(GetItemInfo, itemID)
+                            if okI then
+                                if itemName == "" then itemName = SafeStr(n) end
+                                if not quality then quality = SafeNum(q) end
+                                sellPrice = math.floor(SafeNum(sp) or 0)
+                            end
+                        end
+
+                        quality = quality and math.floor(quality) or 1
+                        local hasNoValue = SafeBool(info.hasNoValue)
+                        if quality == 0 and not hasNoValue and sellPrice > 0 then
+                            junkCount = junkCount + count
+                            junkCopper = junkCopper + (sellPrice * count)
+                        end
+
+                        table.insert(items, {
+                            bag = bag,
+                            slot = slot,
+                            id = itemID,
+                            name = itemName ~= "" and itemName or ("Objeto #" .. itemID),
+                            count = count,
+                            quality = quality,
+                            sellPrice = sellPrice
+                        })
+                    else
+                        freeSlots = freeSlots + 1
+                    end
+                end
+            end
+        end
+    end
+
+    local okMoney, moneyRaw = pcall(GetMoney)
+    local money = (okMoney and SafeNum(moneyRaw)) or 0
+
+    return {
+        free = freeSlots,
+        total = totalSlots,
+        junkCount = junkCount,
+        junkCopper = junkCopper,
+        money = math.floor(money),
+        items = items
+    }
+end
+
+local function FormatCopper(copper)
+    copper = math.floor(copper or 0)
+    local g = math.floor(copper / 10000)
+    local s = math.floor((copper % 10000) / 100)
+    local c = copper % 100
+    local parts = {}
+    if g > 0 then table.insert(parts, g .. "o") end
+    if s > 0 or g > 0 then table.insert(parts, s .. "p") end
+    table.insert(parts, c .. "c")
+    return table.concat(parts, " ")
+end
+
+local function AutoSellJunkItems()
+    AzerothCompassDB = AzerothCompassDB or {}
+    if AzerothCompassDB.autoSellJunk == false then return end
+    if IsShiftKeyDown and IsShiftKeyDown() then return end
+    if not C_Container or not C_Container.GetContainerNumSlots or not C_Container.UseContainerItem then return end
+
+    local soldStacks = 0
+    local soldItems = 0
+    local totalCopper = 0
+
+    for bag = 0, 4 do
+        local okSlots, numSlotsRaw = pcall(C_Container.GetContainerNumSlots, bag)
+        local numSlots = okSlots and SafeNum(numSlotsRaw) or nil
+        if numSlots and numSlots > 0 then
+            for slot = 1, math.floor(numSlots) do
+                local okInfo, info = pcall(C_Container.GetContainerItemInfo, bag, slot)
+                if okInfo and type(info) == "table" then
+                    local itemID = SafeNum(info.itemID)
+                    local quality = SafeNum(info.quality)
+                    local hasNoValue = SafeBool(info.hasNoValue)
+                    local isLocked = SafeBool(info.isLocked)
+                    if itemID and quality == 0 and not hasNoValue and not isLocked then
+                        local sellPrice = 0
+                        if C_Item and C_Item.GetItemInfo then
+                            local okI, _, _, _, _, _, _, _, _, _, _, sp = pcall(C_Item.GetItemInfo, math.floor(itemID))
+                            if okI then sellPrice = math.floor(SafeNum(sp) or 0) end
+                        elseif GetItemInfo then
+                            local okI, _, _, _, _, _, _, _, _, _, _, sp = pcall(GetItemInfo, math.floor(itemID))
+                            if okI then sellPrice = math.floor(SafeNum(sp) or 0) end
+                        end
+
+                        if sellPrice > 0 then
+                            local count = math.floor(SafeNum(info.stackCount) or 1)
+                            local okSell = pcall(C_Container.UseContainerItem, bag, slot)
+                            if okSell then
+                                soldStacks = soldStacks + 1
+                                soldItems = soldItems + count
+                                totalCopper = totalCopper + (sellPrice * count)
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    if soldStacks > 0 then
+        print(string.format(
+            "|cffc8a45d[AzerothCompass]|r Vendidos %d objeto(s) gris(es) por |cfff3d796%s|r. (Manten Shift al abrir mercader para omitir)",
+            soldItems, FormatCopper(totalCopper)
+        ))
+    end
+end
+
+local function BuildPayload(event)
+    local okInst, inInstRaw, instTypeRaw = pcall(IsInInstance)
+    local inInstance = okInst and SafeBool(inInstRaw) or false
+    local instanceType = okInst and SafeStr(instTypeRaw) or "none"
+    if instanceType == "" then instanceType = "none" end
+
+    local mapID = nil
+    local okRZ, rz = pcall(GetRealZoneText)
+    local okZ, z = pcall(GetZoneText)
+    local okSZ, sz = pcall(GetSubZoneText)
+    local zoneName = SafeStr((okRZ and rz) or (okZ and z) or "Desconocido")
+    if zoneName == "" then zoneName = "Desconocido" end
+    local subZone = okSZ and SafeStr(sz) or ""
+    local px, py, facing = nil, nil, nil
+
+    if C_Map and C_Map.GetBestMapForUnit then
+        local okMap, m = pcall(C_Map.GetBestMapForUnit, "player")
+        if okMap then mapID = SafeNum(m) end
+    end
+
+    -- Al cerrar sesion o en pantallas de carga, C_Map puede devolver nil: no pisar el ultimo estado valido
+    if not mapID and not inInstance and AzerothCompassDB and type(AzerothCompassDB.payload) == "string" and AzerothCompassDB.payload ~= "" then
+        if event == "PLAYER_LOGOUT" or event == "PLAYER_ENTERING_WORLD" then
+            return nil, zoneName, nil, nil, 0
+        end
+    end
+
+    if mapID and C_Map.GetMapInfo then
+        local okInfo, minfo = pcall(C_Map.GetMapInfo, mapID)
+        if okInfo and type(minfo) == "table" and minfo.name then
+            local mname = SafeStr(minfo.name)
+            if mname ~= "" then zoneName = mname end
+        end
+    end
+
+    -- En instancias bloqueamos lectura de coordenadas por restricciones de Forever 1.60.2+
+    if not inInstance and mapID and C_Map.GetPlayerMapPosition then
+        local okPos, pos = pcall(C_Map.GetPlayerMapPosition, mapID, "player")
+        if okPos and pos and pos.GetXY then
+            local okXY, x, y = pcall(pos.GetXY, pos)
+            if okXY then
+                px, py = SafeNum(x), SafeNum(y)
+            end
+        end
+        local okFace, face = pcall(GetPlayerFacing)
+        if okFace then facing = SafeNum(face) end
+    end
+
+    local quests = CollectQuests(mapID, inInstance)
+    local party = CollectParty(mapID, inInstance)
+    local bags = CollectBags()
+
+    local qParts = {}
+    local sigParts = {}
+    for _, q in ipairs(quests) do
+        local objParts = {}
+        local doneCount = 0
+        for _, o in ipairs(q.objectives) do
+            if o.finished then doneCount = doneCount + 1 end
+            table.insert(objParts, string.format(
+                '{"text":%s,"finished":%s}',
+                JsonEscape(o.text),
+                o.finished and "true" or "false"
+            ))
+        end
+        table.insert(sigParts, string.format("%d:%d:%d:%s", q.id, q.complete and 1 or 0, doneCount, #q.objectives))
+        table.insert(qParts, string.format(
+            '{"id":%d,"title":%s,"level":%d,"difficulty":%s,"category":%s,"complete":%s,"x":%s,"y":%s,"targetMapId":%s,"targetZone":%s,"targetX":%s,"targetY":%s,"objectives":[%s]}',
+            q.id,
+            JsonEscape(q.title),
+            q.level,
+            JsonEscape(q.difficulty or ""),
+            JsonEscape(q.category or ""),
+            q.complete and "true" or "false",
+            FormatNum(q.x),
+            FormatNum(q.y),
+            FormatInt(q.targetMapId),
+            JsonEscape(q.targetZone or ""),
+            FormatNum(q.targetX),
+            FormatNum(q.targetY),
+            table.concat(objParts, ",")
+        ))
+    end
+    local currentQuestSig = table.concat(sigParts, ";")
+
+    local pParts = {}
+    for _, m in ipairs(party) do
+        table.insert(pParts, string.format(
+            '{"name":%s,"class":%s,"x":%s,"y":%s}',
+            JsonEscape(m.name),
+            JsonEscape(m.class),
+            FormatNum(m.x),
+            FormatNum(m.y)
+        ))
+    end
+
+    local bItemParts = {}
+    for _, it in ipairs(bags.items) do
+        table.insert(bItemParts, string.format(
+            '{"bag":%d,"slot":%d,"id":%d,"name":%s,"count":%d,"quality":%d,"sellPrice":%d}',
+            it.bag, it.slot, it.id, JsonEscape(it.name), it.count, it.quality, it.sellPrice
+        ))
+    end
+    local bagsJson = string.format(
+        '{"free":%d,"total":%d,"junkCount":%d,"junkCopper":%d,"money":%d,"items":[%s]}',
+        bags.free, bags.total, bags.junkCount, bags.junkCopper, bags.money, table.concat(bItemParts, ",")
+    )
+
+    local okPName, pNameRaw = pcall(UnitName, "player")
+    local okPClass, _, playerClassRaw = pcall(UnitClass, "player")
+    local okPLevel, pLevelRaw = pcall(UnitLevel, "player")
+    local playerName = (okPName and SafeStr(pNameRaw)) or "Jugador"
+    if playerName == "" then playerName = "Jugador" end
+    local playerClass = (okPClass and SafeStr(playerClassRaw)) or ""
+    local playerLevel = (okPLevel and SafeNum(pLevelRaw)) or 0
+
+    local json = string.format(
+        '{"player":%s,"class":%s,"level":%d,"mapId":%s,"zone":%s,"subZone":%s,"inInstance":%s,"instanceType":%s,"x":%s,"y":%s,"facing":%s,"timestamp":%d,"bags":%s,"quests":[%s],"party":[%s]}',
+        JsonEscape(playerName),
+        JsonEscape(playerClass),
+        math.floor(playerLevel),
+        FormatInt(mapID),
+        JsonEscape(zoneName),
+        JsonEscape(subZone),
+        inInstance and "true" or "false",
+        JsonEscape(instanceType),
+        FormatNum(px),
+        FormatNum(py),
+        FormatNum(facing),
+        time(),
+        bagsJson,
+        table.concat(qParts, ","),
+        table.concat(pParts, ",")
+    )
+
+    AzerothCompassDB = AzerothCompassDB or {}
+    AzerothCompassDB.version = "1.0.0"
+    AzerothCompassDB.payload = json
+    if event == "MANUAL_SYNC" or event == "PLAYER_LOGOUT" or lastSavedQuestSig == nil then
+        lastSavedQuestSig = currentQuestSig
+        NS.hasQuestUpdate = false
+    elseif event == "QUEST_LOG_UPDATE" then
+        NS.hasQuestUpdate = (currentQuestSig ~= lastSavedQuestSig)
+    end
+    return mapID, zoneName, px, py, #quests
+end
+
+local function PrintDebugInfo()
+    local okInst, inInstRaw, instTypeRaw = pcall(IsInInstance)
+    local inInstance = okInst and SafeBool(inInstRaw) or false
+    local instType = okInst and SafeStr(instTypeRaw) or "none"
+    local mapID = nil
+    if C_Map and C_Map.GetBestMapForUnit then
+        local okMap, m = pcall(C_Map.GetBestMapForUnit, "player")
+        if okMap then mapID = SafeNum(m) end
+    end
+
+    local onMapCount, wpMapCount, wpGlobalCount, uiMapCount, poiCount = 0, 0, 0, 0, 0
+    if not inInstance and mapID then
+        if C_QuestLog and C_QuestLog.GetQuestsOnMap then
+            local ok, list = pcall(C_QuestLog.GetQuestsOnMap, mapID)
+            if ok and type(list) == "table" then onMapCount = #list end
+        end
+        if C_AreaPoiInfo and C_AreaPoiInfo.GetAreaPOIForMap then
+            local ok, pois = pcall(C_AreaPoiInfo.GetAreaPOIForMap, mapID)
+            if ok and type(pois) == "table" then poiCount = #pois end
+        end
+    end
+
+    if not inInstance and C_QuestLog and C_QuestLog.GetNumQuestLogEntries then
+        local okN, nRaw = pcall(C_QuestLog.GetNumQuestLogEntries)
+        local n = okN and SafeNum(nRaw) or 0
+        for i = 1, math.floor(n or 0) do
+            local okI, info = pcall(C_QuestLog.GetInfo, i)
+            if okI and type(info) == "table" and not SafeBool(info.isHeader) and not SafeBool(info.isHidden) then
+                local qid = SafeNum(info.questID)
+                if qid and qid > 0 then
+                    if mapID and C_QuestLog.GetNextWaypointForMap then
+                        local ok, x, y = pcall(C_QuestLog.GetNextWaypointForMap, qid, mapID)
+                        if ok and SafeNum(x) and SafeNum(y) then wpMapCount = wpMapCount + 1 end
+                    end
+                    if C_QuestLog.GetNextWaypoint then
+                        local ok, gm, gx, gy = pcall(C_QuestLog.GetNextWaypoint, qid)
+                        if ok and SafeNum(gm) and SafeNum(gx) and SafeNum(gy) then wpGlobalCount = wpGlobalCount + 1 end
+                    end
+                    if GetQuestUiMapID then
+                        local ok, qm = pcall(GetQuestUiMapID, qid)
+                        local sm = ok and SafeNum(qm) or nil
+                        if sm and sm > 0 then uiMapCount = uiMapCount + 1 end
+                    end
+                end
+            end
+        end
+    end
+
+    print(string.format(
+        "|cffc8a45d[AzerothCompass Debug]|r mapID=%s | inInstance=%s (%s) | GetQuestsOnMap=%d | WpForMap=%d | WpGlobal=%d | QuestUiMapID=%d | AreaPOIs=%d",
+        tostring(mapID and math.floor(mapID) or "nil"),
+        tostring(inInstance),
+        instType,
+        onMapCount,
+        wpMapCount,
+        wpGlobalCount,
+        uiMapCount,
+        poiCount
+    ))
+end
+
+local function PrintMapArtInfo()
+    local mapID = nil
+    if C_Map and C_Map.GetBestMapForUnit then
+        local okMap, m = pcall(C_Map.GetBestMapForUnit, "player")
+        if okMap then mapID = SafeNum(m) end
+    end
+    if not mapID then
+        print("|cffc8a45d[AzerothCompass MapArt]|r No se pudo leer mapID actual.")
+        return
+    end
+    mapID = math.floor(mapID)
+    local artID = nil
+    if C_Map.GetMapArtID then
+        local okA, a = pcall(C_Map.GetMapArtID, mapID)
+        if okA then artID = SafeNum(a) end
+    end
+    local layerDesc = "sin capas"
+    if C_Map.GetMapArtLayers then
+        local okL, layers = pcall(C_Map.GetMapArtLayers, mapID)
+        if okL and type(layers) == "table" and layers[1] then
+            local l = layers[1]
+            layerDesc = string.format("%sx%s (tile %sx%s)",
+                tostring(SafeNum(l.layerWidth) or "?"),
+                tostring(SafeNum(l.layerHeight) or "?"),
+                tostring(SafeNum(l.tileWidth) or "?"),
+                tostring(SafeNum(l.tileHeight) or "?"))
+        end
+    end
+    local texDesc = "sin texturas"
+    if C_Map.GetMapArtLayerTextures then
+        local okT, texs = pcall(C_Map.GetMapArtLayerTextures, mapID, 1)
+        if okT and type(texs) == "table" then
+            local ids = {}
+            for i = 1, #texs do
+                table.insert(ids, tostring(SafeNum(texs[i]) or "?"))
+            end
+            texDesc = string.format("%d tiles: %s", #texs, table.concat(ids, ", "))
+        end
+    end
+    print(string.format("|cffc8a45d[AzerothCompass MapArt]|r mapID=%d | artID=%s | capa=%s | %s",
+        mapID, tostring(artID and math.floor(artID) or "?"), layerDesc, texDesc))
+end
+
+local function DumpMapCatalog()
+    if not C_Map or not C_Map.GetMapArtLayers or not C_Map.GetMapArtLayerTextures then
+        print("|cffc8a45d[AzerothCompass]|r APIs de MapArt no disponibles.")
+        return
+    end
+
+    local mapIDs = {}
+    local seen = {}
+    local function addID(id)
+        local sid = SafeNum(id)
+        if sid and sid > 0 then
+            sid = math.floor(sid)
+            if not seen[sid] then
+                seen[sid] = true
+                table.insert(mapIDs, sid)
+            end
+        end
+    end
+
+    -- 1) Recorrer arbol de mapas desde Azeroth (947) y Continentes (1414 Kalimdor, 1415 Reinos del Este)
+    if C_Map.GetMapChildrenInfo then
+        for _, rootID in ipairs({ 947, 1414, 1415 }) do
+            addID(rootID)
+            local okCh, children = pcall(C_Map.GetMapChildrenInfo, rootID, nil, true)
+            if okCh and type(children) == "table" then
+                for _, ch in ipairs(children) do
+                    if type(ch) == "table" then
+                        addID(ch.mapID)
+                    end
+                end
+            end
+        end
+    end
+
+    -- 2) Asegurar mapa actual y rango clasico 1411..1460
+    if C_Map.GetBestMapForUnit then
+        local okCur, cur = pcall(C_Map.GetBestMapForUnit, "player")
+        if okCur then addID(cur) end
+    end
+    for id = 1411, 1460 do
+        addID(id)
+    end
+
+    table.sort(mapIDs)
+
+    local entries = {}
+    for _, mid in ipairs(mapIDs) do
+        local okL, layers = pcall(C_Map.GetMapArtLayers, mid)
+        local okT, texs = pcall(C_Map.GetMapArtLayerTextures, mid, 1)
+        if okL and type(layers) == "table" and layers[1] and okT and type(texs) == "table" and #texs > 0 then
+            local l = layers[1]
+            local lw = SafeNum(l.layerWidth)
+            local lh = SafeNum(l.layerHeight)
+            local tw = SafeNum(l.tileWidth)
+            local th = SafeNum(l.tileHeight)
+            if lw and lh and tw and th and lw > 0 and lh > 0 and tw > 0 and th > 0 then
+                local name = ""
+                if C_Map.GetMapInfo then
+                    local okI, minfo = pcall(C_Map.GetMapInfo, mid)
+                    if okI and type(minfo) == "table" then name = SafeStr(minfo.name) end
+                end
+                local artID = 0
+                if C_Map.GetMapArtID then
+                    local okA, a = pcall(C_Map.GetMapArtID, mid)
+                    if okA then artID = math.floor(SafeNum(a) or 0) end
+                end
+                local texParts = {}
+                local valid = true
+                for _, tid in ipairs(texs) do
+                    local st = SafeNum(tid)
+                    if st and st > 0 then
+                        table.insert(texParts, tostring(math.floor(st)))
+                    else
+                        valid = false
+                        break
+                    end
+                end
+                if valid then
+                    table.insert(entries, string.format(
+                        '{"mapId":%d,"name":%s,"artId":%d,"w":%d,"h":%d,"tw":%d,"th":%d,"textures":[%s]}',
+                        mid,
+                        JsonEscape(name),
+                        artID,
+                        math.floor(lw),
+                        math.floor(lh),
+                        math.floor(tw),
+                        math.floor(th),
+                        table.concat(texParts, ",")
+                    ))
+                end
+            end
+        end
+    end
+
+    AzerothCompassDB = AzerothCompassDB or {}
+    AzerothCompassDB.mapCatalog = "[" .. table.concat(entries, ",") .. "]"
+    print(string.format(
+        "|cffc8a45d[AzerothCompass]|r Catalogo guardado: %d mapas de WoW Forever con sus FileDataIDs exactos. Usa |cfff3d796/ac r|r para guardarlo en disco.",
+        #entries
+    ))
+end
+
+local connectModal = nil
+
+local function GetConfiguredPort()
+    AzerothCompassDB = AzerothCompassDB or {}
+    local p = SafeNum(AzerothCompassDB.preferredPort)
+    if p and p >= 1024 and p <= 65535 then
+        return math.floor(p)
+    end
+    return 8080
+end
+
+local function ShowConnectModal()
+    if connectModal then
+        local port = GetConfiguredPort()
+        if connectModal.portBox then connectModal.portBox:SetText(tostring(port)) end
+        if connectModal.urlBox then connectModal.urlBox:SetText("http://localhost:" .. port .. "/qr") end
+        if connectModal.cmdBox then
+            connectModal.cmdBox:SetText(port == 8080 and "iniciar_windows.bat" or ("iniciar_windows.bat --port " .. port))
+        end
+        connectModal:Show()
+        return
+    end
+
+    local m = CreateFrame("Frame", "AzerothCompassConnectModal", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    m:SetSize(455, 425)
+    m:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
+    m:SetFrameStrata("DIALOG")
+    m:SetMovable(true)
+    m:EnableMouse(true)
+    m:RegisterForDrag("LeftButton")
+    m:SetScript("OnDragStart", m.StartMoving)
+    m:SetScript("OnDragStop", m.StopMovingOrSizing)
+    m:SetClampedToScreen(true)
+
+    if m.SetBackdrop then
+        m:SetBackdrop({
+            bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
+            edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border",
+            tile = true, tileSize = 32, edgeSize = 24,
+            insets = { left = 6, right = 6, top = 6, bottom = 6 }
+        })
+    else
+        local bg = m:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints(m)
+        bg:SetColorTexture(0.06, 0.08, 0.12, 0.95)
+    end
+
+    if UISpecialFrames then
+        table.insert(UISpecialFrames, "AzerothCompassConnectModal")
+    end
+
+    local closeBtn = CreateFrame("Button", nil, m, "UIPanelCloseButton")
+    closeBtn:SetPoint("TOPRIGHT", m, "TOPRIGHT", -4, -4)
+
+    local title = m:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    title:SetPoint("TOP", m, "TOP", 0, -18)
+    title:SetText("|cfff3d796AzerothCompass|r  |cff9eb0c7v1.0.0 · WoW: Forever|r")
+
+    local sub = m:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    sub:SetPoint("TOP", title, "BOTTOM", 0, -6)
+    sub:SetWidth(410)
+    sub:SetJustifyH("CENTER")
+    sub:SetText("Conecta tu |cff5ec2ffiPad, celular o 2do monitor|r en 3 pasos (100 % solo lectura):")
+
+    local steps = m:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    steps:SetPoint("TOPLEFT", m, "TOPLEFT", 22, -66)
+    steps:SetWidth(412)
+    steps:SetJustifyH("LEFT")
+    steps:SetSpacing(4)
+    steps:SetText(
+        "|cfff3d7961.|r Instala |cffffffffPython 3.10+|r (en Windows marca 'Add Python to PATH') y descarga el puente gratuito desde GitHub (link abajo).\n" ..
+        "|cfff3d7962.|r Haz doble clic en |cffffffffiniciar_windows.bat|r (o |cffffffffiniciar_mac_linux.sh|r). El puente abrira automaticamente el |cff5ec2ffcodigo QR|r en tu navegador para escanearlo desde tu iPad/celular.\n" ..
+        "|cfff3d7963.|r Tu posicion se mueve en vivo. Usa |cfff3d796/ac r|r cuando quieras sincronizar misiones y bolsas."
+    )
+
+    -- URL oficial del Companion Bridge en GitHub
+    local ghLbl = m:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    ghLbl:SetPoint("TOPLEFT", m, "TOPLEFT", 22, -184)
+    ghLbl:SetText("Descargar puente local (clic + Ctrl+C para copiar):")
+
+    local ghBox = CreateFrame("EditBox", nil, m, "InputBoxTemplate")
+    ghBox:SetSize(402, 24)
+    ghBox:SetPoint("TOPLEFT", ghLbl, "BOTTOMLEFT", 6, -4)
+    ghBox:SetAutoFocus(false)
+    ghBox:SetText("https://github.com/ghosthien/AzerothCompass")
+    ghBox:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+
+    -- Selector de puerto configurable
+    local portLbl = m:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    portLbl:SetPoint("TOPLEFT", ghBox, "BOTTOMLEFT", -6, -10)
+    portLbl:SetText("Puerto local (si 8080 esta ocupado, el puente elige uno libre):")
+
+    local portBox = CreateFrame("EditBox", nil, m, "InputBoxTemplate")
+    portBox:SetSize(72, 24)
+    portBox:SetPoint("TOPLEFT", portLbl, "BOTTOMLEFT", 6, -6)
+    portBox:SetAutoFocus(false)
+    portBox:SetNumeric(true)
+    portBox:SetMaxLetters(5)
+
+    local urlLbl = m:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    urlLbl:SetPoint("TOPLEFT", portBox, "BOTTOMLEFT", -6, -10)
+    urlLbl:SetText("URL del Codigo QR (si no se abre sola en tu PC):")
+
+    local urlBox = CreateFrame("EditBox", nil, m, "InputBoxTemplate")
+    urlBox:SetSize(402, 24)
+    urlBox:SetPoint("TOPLEFT", urlLbl, "BOTTOMLEFT", 6, -4)
+    urlBox:SetAutoFocus(false)
+    urlBox:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+
+    local cmdLbl = m:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    cmdLbl:SetPoint("TOPLEFT", urlBox, "BOTTOMLEFT", -6, -10)
+    cmdLbl:SetText("Archivo / comando para iniciar el puente en tu PC:")
+
+    local cmdBox = CreateFrame("EditBox", nil, m, "InputBoxTemplate")
+    cmdBox:SetSize(402, 24)
+    cmdBox:SetPoint("TOPLEFT", cmdLbl, "BOTTOMLEFT", 6, -4)
+    cmdBox:SetAutoFocus(false)
+    cmdBox:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+
+    local function applyPort(newPort)
+        local p = tonumber(newPort)
+        if not p or p < 1024 or p > 65535 then p = 8080 end
+        p = math.floor(p)
+        AzerothCompassDB = AzerothCompassDB or {}
+        AzerothCompassDB.preferredPort = p
+        portBox:SetText(tostring(p))
+        urlBox:SetText("http://localhost:" .. p .. "/qr")
+        cmdBox:SetText(p == 8080 and "iniciar_windows.bat" or ("iniciar_windows.bat --port " .. p))
+    end
+
+    portBox:SetScript("OnEnterPressed", function(self)
+        applyPort(self:GetText())
+        self:ClearFocus()
+    end)
+    portBox:SetScript("OnEditFocusLost", function(self)
+        applyPort(self:GetText())
+    end)
+
+    -- Botones rapidos de puertos alternativos
+    local presets = { 8080, 8081, 8888, 9090 }
+    for idx, pVal in ipairs(presets) do
+        local pb = CreateFrame("Button", nil, m, "UIPanelButtonTemplate")
+        pb:SetSize(56, 22)
+        pb:SetPoint("LEFT", portBox, "RIGHT", 10 + (idx - 1) * 62, 0)
+        pb:SetText(tostring(pVal))
+        pb:SetScript("OnClick", function() applyPort(pVal) end)
+    end
+
+    local calBtn = CreateFrame("Button", nil, m, "UIPanelButtonTemplate")
+    calBtn:SetSize(130, 24)
+    calBtn:SetPoint("BOTTOMLEFT", m, "BOTTOMLEFT", 22, 30)
+    calBtn:SetText("Calibrar Pixel")
+    calBtn:SetScript("OnClick", function()
+        if NS.Pixel and NS.Pixel.Calibrate then NS.Pixel.Calibrate() end
+    end)
+
+    local okBtn = CreateFrame("Button", nil, m, "UIPanelButtonTemplate")
+    okBtn:SetSize(120, 24)
+    okBtn:SetPoint("BOTTOMRIGHT", m, "BOTTOMRIGHT", -22, 30)
+    okBtn:SetText("Entendido")
+    okBtn:SetScript("OnClick", function()
+        AzerothCompassDB = AzerothCompassDB or {}
+        AzerothCompassDB.seenWelcome = true
+        m:Hide()
+    end)
+
+    local footer = m:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    footer:SetPoint("BOTTOM", m, "BOTTOM", 0, 10)
+    footer:SetText("Desarrollado por Ghost · © 2026 · ghost.swengineer@proton.me · /ac connect")
+
+    m.portBox = portBox
+    m.urlBox = urlBox
+    m.cmdBox = cmdBox
+    connectModal = m
+
+    applyPort(GetConfiguredPort())
+    m:Show()
+end
+
+f:RegisterEvent("PLAYER_ENTERING_WORLD")
+f:RegisterEvent("PLAYER_LOGIN")
+f:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+f:RegisterEvent("ZONE_CHANGED")
+f:RegisterEvent("QUEST_LOG_UPDATE")
+f:RegisterEvent("GROUP_ROSTER_UPDATE")
+f:RegisterEvent("BAG_UPDATE_DELAYED")
+f:RegisterEvent("MERCHANT_SHOW")
+f:RegisterEvent("PLAYER_LOGOUT")
+
+f:SetScript("OnEvent", function(_, event)
+    if event == "MERCHANT_SHOW" then
+        AutoSellJunkItems()
+    end
+    BuildPayload(event)
+    if NS.Pixel and NS.Pixel.ForceUpdate then
+        NS.Pixel.ForceUpdate()
+    end
+    if event == "PLAYER_LOGIN" then
+        AzerothCompassDB = AzerothCompassDB or {}
+        if not AzerothCompassDB.seenWelcome and C_Timer and C_Timer.After then
+            C_Timer.After(2.0, function()
+                if not AzerothCompassDB.seenWelcome then
+                    ShowConnectModal()
+                end
+            end)
+        end
+    end
+end)
+
+SLASH_AZEROTHCOMPASS1 = "/ac"
+SLASH_AZEROTHCOMPASS2 = "/atm"
+SlashCmdList["AZEROTHCOMPASS"] = function(msg)
+    msg = (msg or ""):lower():match("^%s*(.-)%s*$")
+    if msg == "help" or msg == "ayuda" then
+        print("|cffc8a45d[AzerothCompass v1.0.0]|r Comandos disponibles (alias: /ac o /atm):")
+        print("  |cfff3d796/ac|r                   - Muestra tu zona, mapID, coordenadas y misiones.")
+        print("  |cfff3d796/ac connect|r           - Abre la guia de conexion, URL de QR y selector de puerto.")
+        print("  |cfff3d796/ac r|r                 - Guarda misiones/bolsas y recarga la interfaz.")
+        print("  |cfff3d796/ac junk on|off|r       - Activa o desactiva venta automatica de objetos grises.")
+        print("  |cfff3d796/ac pixel on|off|r      - Activa u oculta la tira en tiempo real (Pixel Bridge).")
+        print("  |cfff3d796/ac pixel calibrate|r   - Muestra la tira con marcador durante 6 s.")
+        print("  |cfff3d796/ac pixel size 4|6|8|r  - Ajusta el tamano de celda en pixeles fisicos.")
+        print("  |cfff3d796/ac debug|r             - Muestra que APIs de pines/POIs devuelven datos.")
+        return
+    end
+
+    if msg == "connect" or msg == "qr" or msg == "guia" or msg == "guide" or msg == "setup" then
+        ShowConnectModal()
+        return
+    end
+
+    if msg == "junk" or msg:match("^junk%s+") then
+        local arg = msg:match("^junk%s+(.+)$") or ""
+        AzerothCompassDB = AzerothCompassDB or {}
+        if arg == "on" or arg == "1" then
+            AzerothCompassDB.autoSellJunk = true
+            print("|cffc8a45d[AzerothCompass]|r Venta automatica de objetos grises: |cff3dd68cACTIVADA|r.")
+        elseif arg == "off" or arg == "0" then
+            AzerothCompassDB.autoSellJunk = false
+            print("|cffc8a45d[AzerothCompass]|r Venta automatica de objetos grises: |cffff6b6bDESACTIVADA|r.")
+        else
+            local st = (AzerothCompassDB.autoSellJunk ~= false) and "ACTIVADA" or "DESACTIVADA"
+            print("|cffc8a45d[AzerothCompass]|r Venta automatica de grises: " .. st .. " | Uso: /ac junk on | off")
+        end
+        return
+    end
+
+    if msg == "debug" then
+        PrintDebugInfo()
+        return
+    end
+
+    if msg == "mapart" then
+        PrintMapArtInfo()
+        return
+    end
+
+    if msg == "dump-maps" or msg == "dumpmaps" then
+        DumpMapCatalog()
+        return
+    end
+
+    if msg == "pixel" or msg:match("^pixel%s+") then
+        local arg = msg:match("^pixel%s+(.+)$") or ""
+        if not NS.Pixel then
+            print("|cffc8a45d[AzerothCompass Pixel]|r Modulo PixelEncoder no cargado.")
+            return
+        end
+        if arg == "on" or arg == "1" then
+            NS.Pixel.SetEnabled(true)
+        elseif arg == "off" or arg == "0" then
+            NS.Pixel.SetEnabled(false)
+        elseif arg == "calibrate" or arg == "cal" then
+            NS.Pixel.Calibrate()
+        elseif arg:match("^size%s+%d+$") then
+            local sz = tonumber(arg:match("^size%s+(%d+)$"))
+            NS.Pixel.SetCellSize(sz)
+        else
+            print("|cffc8a45d[AzerothCompass Pixel]|r Estado: " .. (NS.Pixel.IsEnabled() and "ACTIVO" or "OCULTO") ..
+                  " | Uso: /ac pixel on | off | calibrate | size 4|6|8")
+        end
+        return
+    end
+
+    local mapID, zone, px, py, qCount = BuildPayload("MANUAL_SYNC")
+    if msg == "reload" or msg == "r" then
+        ReloadUI()
+        return
+    end
+
+    local coords = (px and py) and string.format("(%.1f, %.1f)", px * 100, py * 100) or "sin coordenadas"
+    print(string.format("|cffc8a45d[AzerothCompass]|r %s [ID:%s] %s | Misiones: %d | Pixel: %s | Usa |cfff3d796/ac r|r",
+        zone, tostring(mapID and math.floor(mapID) or "?"), coords, qCount,
+        (NS.Pixel and NS.Pixel.IsEnabled()) and "ON" or "OFF"))
+end

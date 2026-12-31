@@ -1,0 +1,25 @@
+# Entorno virtual y Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+dist/
+build/
+*.spec
+
+# Configuracion local con rutas personales
+bridge/config.local.json
+
+# Mapas visuales locales (no subir assets de Blizzard a repos publicos)
+webapp/maps/*.webp
+webapp/maps/*.png
+webapp/maps/*.jpg
+webapp/maps/*.jpeg
+!webapp/maps/LEEME_MAPAS.txt
+
+# Sistema operativo / IDE / Notas internas de desarrollo
+.DS_Store
+Thumbs.db
+.vscode/
+PROMPTS_ANTIGRAVITY.md
+assets/icon-v1-compass-512.png

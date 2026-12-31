@@ -1,0 +1,10 @@
+## Interface: 16001, 16002
+## Title: AzerothCompass
+## Notes: Live interactive companion map for iPad, mobile, and second-monitor browsers (WoW: Forever).
+## Author: Ghost
+## Version: 1.0.0
+## AllowLoadGameType: camelot
+## SavedVariables: AzerothCompassDB
+
+Core.lua
+PixelEncoder.lua

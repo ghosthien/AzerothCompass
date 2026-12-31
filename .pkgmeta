@@ -1,0 +1,18 @@
+package-as: AzerothCompass
+
+move-folders:
+  AzerothCompass/addon/AzerothCompass: AzerothCompass
+
+ignore:
+  - .gitignore
+  - .pkgmeta
+  - AGENTS.md
+  - PLAN.md
+  - PROMPTS_ANTIGRAVITY.md
+  - iniciar_windows.bat
+  - iniciar_mac_linux.sh
+  - instalar_addon_windows.ps1
+  - assets
+  - bridge
+  - dist
+  - webapp
