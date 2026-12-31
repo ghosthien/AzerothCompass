@@ -49,13 +49,13 @@ La primera vez el script crea `.venv`, instala las dependencias automáticamente
 - `/ac` — Muestra tu zona, `mapID`, coordenadas, misiones y estado de tiempo real.
 - `/ac r` — Guarda misiones/bolsas y recarga la interfaz.
 - `/ac junk on|off` — Activa o desactiva la venta automática de objetos grises al hablar con mercaderes (mantén `Shift` para omitir).
-- `/ac pixel on|off|calibrate|size 2|3|4|6` — Controla, oculta o ajusta la micro-línea de tiempo real (`90×2 px` por defecto).
+- `/ac pixel on|off|calibrate|size 2|3|4|6` — Controla, oculta o ajusta la micro-línea de tiempo real (`60×1 px` por defecto).
 
 ---
 
 ## Seguridad y cumplimiento
 - **100 % solo lectura:** no lee memoria del proceso de WoW, no inyecta DLLs, no envía clics ni teclas y no captura pantalla completa.
-- **Aviso visual (micro-línea de `2 px` en tiempo real):** para actualizar tu flecha 5 veces por segundo sin leer la memoria del juego ni hacer `/reload`, el addon dibuja una micro-línea ultra-discreta de **`90×2 px`** con brillo atenuado en la esquina superior izquierda (borde del monitor). Es completamente intencional y segura; puedes hacerla aún más pequeña con `/ac pixel size 2` (`60×2 px`) u ocultarla por completo con `/ac pixel off` (en ese caso el mapa se actualiza al usar `/ac r`).
+- **Aviso visual (micro-línea de `1 px` en tiempo real):** para actualizar tu flecha 5 veces por segundo sin leer la memoria del juego ni hacer `/reload`, el addon dibuja una micro-línea prácticamente imperceptible de **`60×1 px`** (`1` solo píxel de alto) con brillo atenuado en la esquina superior izquierda (borde del monitor). Es completamente intencional y segura; puedes agrandarla si usas escalado fraccional con `/ac pixel size 3` (`90×2 px`) o `/ac pixel size 4`, u ocultarla por completo con `/ac pixel off` (en ese caso el mapa se actualiza al usar `/ac r`).
 - **Respeto a WoW: Forever 1.60.2+:** blindaje completo con `issecretvalue` y `pcall`, y bloqueo estricto de coordenadas dentro de instancias/mazmorras (`IsInInstance()`).
 - **Derechos de autor:** no redistribuye texturas de Blizzard; los mapas se ensamblan localmente desde tu propia carpeta `World of Warcraft\Data\`.
 

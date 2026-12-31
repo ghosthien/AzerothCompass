@@ -864,7 +864,7 @@ local function ShowConnectModal()
     steps:SetText(
         "|cfff3d7961.|r Instala |cffffffffPython 3.10+|r (en Windows marca 'Add Python to PATH') y descarga el puente gratuito desde GitHub (link abajo).\n" ..
         "|cfff3d7962.|r Haz doble clic en |cffffffffiniciar_windows.bat|r (o |cffffffffiniciar_mac_linux.sh|r). El puente abrira automaticamente el |cff5ec2ffcodigo QR|r en tu navegador para escanearlo desde tu iPad/celular.\n" ..
-        "|cfff3d7963.|r Tu posicion se mueve en vivo mediante una micro-linea discreta de |cffffffff2 px|r en la esquina superior izquierda (100 % solo lectura; ocultable con |cfff3d796/ac pixel off|r). Usa |cfff3d796/ac r|r para sincronizar misiones y bolsas."
+        "|cfff3d7963.|r Tu posicion se mueve en vivo mediante una micro-linea ultra-discreta de |cffffffff60x1 px|r en la esquina superior izquierda (100 % solo lectura; ocultable con |cfff3d796/ac pixel off|r). Usa |cfff3d796/ac r|r para sincronizar misiones y bolsas."
     )
 
     -- URL oficial del Companion Bridge en GitHub
@@ -1013,7 +1013,7 @@ SlashCmdList["AZEROTHCOMPASS"] = function(msg)
         print("  |cfff3d796/ac junk on|off|r       - Activa o desactiva venta automatica de objetos grises.")
         print("  |cfff3d796/ac pixel on|off|r      - Activa u oculta la tira en tiempo real (Pixel Bridge).")
         print("  |cfff3d796/ac pixel calibrate|r   - Muestra la tira con marcador durante 6 s.")
-        print("  |cfff3d796/ac pixel size 2|3|4|6|r  - Ajusta el tamano de la micro-linea (defecto: 3 = 90x2 px).")
+        print("  |cfff3d796/ac pixel size 2|3|4|6|r  - Ajusta el tamano de la micro-linea (defecto: 2 = 60x1 px).")
         print("  |cfff3d796/ac debug|r             - Muestra que APIs de pines/POIs devuelven datos.")
         return
     end

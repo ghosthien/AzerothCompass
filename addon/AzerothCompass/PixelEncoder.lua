@@ -15,8 +15,8 @@ local ADDON_NAME, NS = ...
 --   Bytes 5..6   : Y normalizada 0..65535 (uint16 big-endian)
 --   Bytes 7..8   : Facing en [0, 2*pi) mapeado a 0..65535 (uint16 big-endian)
 --   Byte 9       : CRC-8 (polinomio 0x07, init 0x00) sobre bytes 0..8
--- Total: 30 celdas (3 sync + 27 datos). Por defecto 3x2 px sin borde = 90x2 px
--- con luminancia atenuada (0.62 sRGB = ~35 % brillo percibido, 100 % inmune a HDR).
+-- Total: 30 celdas (3 sync + 27 datos). Minimo fisico: 2x1 px sin borde = 60x1 px
+-- con luminancia atenuada (0.55 sRGB = ~27 % brillo percibido, 100 % inmune a HDR).
 
 local SYNC_CELLS = 3
 local DATA_CELLS = 27
@@ -26,10 +26,9 @@ local UPDATE_INTERVAL = 0.20 -- 5 Hz
 local HEARTBEAT_INTERVAL = 1.00
 local TWO_PI = math.pi * 2
 
-local DEFAULT_CELL_SIZE = 3
-local CELL_HEIGHT = 2
+local DEFAULT_CELL_SIZE = 2
 local BORDER_PX = 0
-local SIGNAL_HIGH = 0.62
+local SIGNAL_HIGH = 0.55
 
 local pixelFrame = CreateFrame("Frame", "AzerothCompassPixelFrame", UIParent)
 pixelFrame:SetFrameStrata("TOOLTIP")
@@ -123,6 +122,12 @@ local function GetPixelScale()
     return 1.0
 end
 
+local function GetCellHeight(sz)
+    if sz <= 2 then return 1 end
+    if sz == 3 then return 2 end
+    return sz
+end
+
 local function ApplyLayout()
     local scale = GetPixelScale()
     if pixelFrame.SetIgnoreParentScale then
@@ -133,7 +138,7 @@ local function ApplyLayout()
         pixelFrame:SetScale(eff > 0 and (scale / eff) or 1)
     end
 
-    local cellH = (cellSize <= 3) and CELL_HEIGHT or cellSize
+    local cellH = GetCellHeight(cellSize)
     local totalW = TOTAL_CELLS * cellSize + BORDER_PX * 2
     local totalH = cellH + BORDER_PX * 2
     pixelFrame:ClearAllPoints()
@@ -282,8 +287,8 @@ local function SetEnabled(state, silent)
         EncodeAndRender(true)
         pixelFrame:SetScript("OnUpdate", OnUpdate)
         if not silent then
-            local cellH = (cellSize <= 3) and CELL_HEIGHT or cellSize
-            print(string.format("|cffc8a45d[AzerothCompass Pixel]|r Activado (%dx%d px discretos en esquina superior izquierda).",
+            local cellH = GetCellHeight(cellSize)
+            print(string.format("|cffc8a45d[AzerothCompass Pixel]|r Activado (%dx%d px ultra-discretos en esquina superior izquierda).",
                 TOTAL_CELLS * cellSize, cellH))
         end
     else
@@ -298,7 +303,7 @@ end
 
 local function SetCellSize(newSize)
     if newSize ~= 2 and newSize ~= 3 and newSize ~= 4 and newSize ~= 6 then
-        print("|cffc8a45d[AzerothCompass Pixel]|r Tamano valido: 2, 3, 4 o 6 px (ej: /ac pixel size 2). Por defecto: 3 (90x2 px).")
+        print("|cffc8a45d[AzerothCompass Pixel]|r Tamano valido: 2 (60x1 px), 3 (90x2 px), 4 (120x4 px) o 6 (180x6 px). Por defecto: 2.")
         return
     end
     cellSize = newSize
@@ -308,7 +313,7 @@ local function SetCellSize(newSize)
     if enabled then
         EncodeAndRender(true)
     end
-    local cellH = (cellSize <= 3) and CELL_HEIGHT or cellSize
+    local cellH = GetCellHeight(cellSize)
     print(string.format("|cffc8a45d[AzerothCompass Pixel]|r Tamano de celda ajustado a %dx%d px (tira total: %dx%d px).",
         cellSize, cellH, TOTAL_CELLS * cellSize + BORDER_PX * 2, cellH + BORDER_PX * 2))
 end
