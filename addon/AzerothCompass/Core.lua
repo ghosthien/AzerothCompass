@@ -333,6 +333,76 @@ local function FindQuestPinFromQuestie(qid, isComplete)
     return nil, nil, nil
 end
 
+-- Recolecta areas de spawn de objetivos desde QuestieMap (100 % solo lectura)
+-- Retorna hasta 3 clusters compactos {{x, y, r}, ...} en coordenadas normalizadas 0..1
+local function CollectQuestAreasFromQuestie(qid, targetMapId)
+    if not qid or not targetMapId then return nil end
+    local loader = _G and _G.QuestieLoader
+    if type(loader) ~= "table" or type(loader._modules) ~= "table" then return nil end
+    local qMap = loader._modules["QuestieMap"]
+    if type(qMap) ~= "table" or type(qMap.questIdFrames) ~= "table" then return nil end
+    local frames = qMap.questIdFrames[qid]
+    if type(frames) ~= "table" then return nil end
+
+    local pts = {}
+    for _, frameName in pairs(frames) do
+        local f = (type(frameName) == "string") and _G[frameName] or frameName
+        if type(f) == "table" and type(f.data) == "table" then
+            local d = f.data
+            local dt = d.Type
+            if dt ~= "complete" and dt ~= "available" then
+                local uiMap = SafeNum(d.UiMapID) or SafeNum(f.AreaID)
+                local fx = SafeNum(f.x) or SafeNum(d.x)
+                local fy = SafeNum(f.y) or SafeNum(d.y)
+                if uiMap and math.floor(uiMap) == targetMapId and fx and fy then
+                    local nx = (fx > 1) and (fx / 100.0) or fx
+                    local ny = (fy > 1) and (fy / 100.0) or fy
+                    if nx > 0 and nx < 1 and ny > 0 and ny < 1 then
+                        table.insert(pts, { x = nx, y = ny })
+                        if #pts >= 40 then break end
+                    end
+                end
+            end
+        end
+    end
+
+    if #pts == 0 then return nil end
+
+    -- Agrupar puntos cercanos (< 0.14) en hasta 3 blobs de zona objetivo
+    local clusters = {}
+    for _, p in ipairs(pts) do
+        local placed = false
+        for _, cl in ipairs(clusters) do
+            local dx = cl.cx - p.x
+            local dy = cl.cy - p.y
+            if (dx * dx + dy * dy) <= (0.14 * 0.14) then
+                table.insert(cl.pts, p)
+                cl.sx = cl.sx + p.x
+                cl.sy = cl.sy + p.y
+                cl.cx = cl.sx / #cl.pts
+                cl.cy = cl.sy / #cl.pts
+                placed = true
+                break
+            end
+        end
+        if not placed and #clusters < 3 then
+            table.insert(clusters, { cx = p.x, cy = p.y, sx = p.x, sy = p.y, pts = { p } })
+        end
+    end
+
+    local out = {}
+    for _, cl in ipairs(clusters) do
+        local maxD = 0.032
+        for _, p in ipairs(cl.pts) do
+            local d = math.sqrt((p.x - cl.cx) * (p.x - cl.cx) + (p.y - cl.cy) * (p.y - cl.cy))
+            if d + 0.018 > maxD then maxD = d + 0.018 end
+        end
+        if maxD > 0.095 then maxD = 0.095 end
+        table.insert(out, { x = cl.cx, y = cl.cy, r = maxD })
+    end
+    return out
+end
+
 local function CollectQuests(currentMapID, inInstance)
     local quests = {}
     if not C_QuestLog or not C_QuestLog.GetNumQuestLogEntries then
@@ -381,6 +451,7 @@ local function CollectQuests(currentMapID, inInstance)
                                     if objText ~= "" then
                                         table.insert(objectives, {
                                             text = objText,
+                                            type = SafeStr(obj.type),
                                             finished = SafeBool(obj.finished)
                                         })
                                     end
@@ -492,6 +563,13 @@ local function CollectQuests(currentMapID, inInstance)
 
                     local level = math.floor(SafeNum(info.level) or 0)
                     local targetZone = targetMapId and GetMapNameCached(targetMapId, mapNamesCache) or ""
+                    local qAreas = nil
+                    if not inInstance and not isComplete and targetMapId then
+                        local okA, resA = pcall(CollectQuestAreasFromQuestie, qid, targetMapId)
+                        if okA and type(resA) == "table" and #resA > 0 then
+                            qAreas = resA
+                        end
+                    end
 
                     table.insert(quests, {
                         id = qid,
@@ -506,6 +584,7 @@ local function CollectQuests(currentMapID, inInstance)
                         targetZone = targetZone,
                         targetX = targetX,
                         targetY = targetY,
+                        areas = qAreas,
                         objectives = objectives
                     })
                 end
@@ -805,14 +884,23 @@ local function BuildPayload(event)
         for _, o in ipairs(q.objectives) do
             if o.finished then doneCount = doneCount + 1 end
             table.insert(objParts, string.format(
-                '{"text":%s,"finished":%s}',
+                '{"text":%s,"type":%s,"finished":%s}',
                 JsonEscape(o.text),
+                JsonEscape(o.type or ""),
                 o.finished and "true" or "false"
             ))
         end
+        local areaParts = {}
+        if type(q.areas) == "table" then
+            for _, a in ipairs(q.areas) do
+                if type(a) == "table" and a.x and a.y and a.r then
+                    table.insert(areaParts, string.format('[%s,%s,%s]', FormatNum(a.x), FormatNum(a.y), FormatNum(a.r)))
+                end
+            end
+        end
         table.insert(sigParts, string.format("%d:%d:%d:%s", q.id, q.complete and 1 or 0, doneCount, #q.objectives))
         table.insert(qParts, string.format(
-            '{"id":%d,"title":%s,"level":%d,"difficulty":%s,"category":%s,"complete":%s,"x":%s,"y":%s,"targetMapId":%s,"targetZone":%s,"targetX":%s,"targetY":%s,"objectives":[%s]}',
+            '{"id":%d,"title":%s,"level":%d,"difficulty":%s,"category":%s,"complete":%s,"x":%s,"y":%s,"targetMapId":%s,"targetZone":%s,"targetX":%s,"targetY":%s,"areas":[%s],"objectives":[%s]}',
             q.id,
             JsonEscape(q.title),
             q.level,
@@ -825,6 +913,7 @@ local function BuildPayload(event)
             JsonEscape(q.targetZone or ""),
             FormatNum(q.targetX),
             FormatNum(q.targetY),
+            table.concat(areaParts, ","),
             table.concat(objParts, ",")
         ))
     end

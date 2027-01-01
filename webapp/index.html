@@ -987,8 +987,9 @@
       <span id="layersTitleLbl">Capas del mapa</span>
       <span id="customPinCount" style="font-size:0.72rem; opacity:0.8;">0 pines</span>
     </div>
-    <label class="layer-row"><span id="lblActiveQuests">Misiones activas (!)</span><input type="checkbox" id="chkActiveQuests" checked /></label>
+    <label class="layer-row"><span id="lblActiveQuests">Misiones activas</span><input type="checkbox" id="chkActiveQuests" checked /></label>
     <label class="layer-row"><span id="lblDoneQuests">Misiones listas (?)</span><input type="checkbox" id="chkDoneQuests" checked /></label>
+    <label class="layer-row"><span id="lblQuestAreas">Áreas de misión (celeste)</span><input type="checkbox" id="chkQuestAreas" checked /></label>
     <label class="layer-row"><span id="lblParty">Grupo</span><input type="checkbox" id="chkParty" checked /></label>
     <label class="layer-row"><span id="lblCustomPins">Pines propios</span><input type="checkbox" id="chkCustomPins" checked /></label>
     <label class="layer-row"><span id="lblTransport">Transporte y vuelos</span><input type="checkbox" id="chkTransport" checked /></label>
@@ -1089,6 +1090,10 @@
     const BOUNDS = [[0, 0], [MAP_H, MAP_W]];
     const STORAGE_PINS_KEY = "atm_custom_pins_v1";
 
+    function isUiEn() {
+      return typeof aboutLang === "string" && aboutLang === "en";
+    }
+
     const map = L.map("map", {
       crs: L.CRS.Simple,
       minZoom: 0.5,
@@ -1144,6 +1149,7 @@
     });
 
     const gridLayer = L.layerGroup().addTo(map);
+    const questAreasLayer = L.layerGroup().addTo(map);
     const trailLayer = L.layerGroup().addTo(map);
     const gpsLayer = L.layerGroup().addTo(map);
     const transportLayer = L.layerGroup().addTo(map);
@@ -1161,6 +1167,7 @@
     const layerState = {
       activeQuests: true,
       doneQuests: true,
+      questAreas: true,
       party: true,
       customPins: true,
       transport: true,
@@ -1541,7 +1548,7 @@
           html: `<div class="service-pin ${cls}">${makeServiceIconSvg(n.kind)}</div>`
         });
 
-        const en = (typeof isEn === "function") && isEn();
+        const en = isUiEn();
         const myClassBadge = isMyClass ? ` <span style="color:#ffd56b; font-size:0.72rem;">(${en ? "Your class" : "Tu clase"})</span>` : "";
         let factionBadge = "";
         if (n.faction === "H") {
@@ -2847,6 +2854,102 @@
       return null;
     }
 
+    const questAreasById = new Map();
+
+    // Clasifica el tipo de objetivo de una mision (kill, loot, slay_loot, interact, default)
+    function classifyQuestObjective(q) {
+      if (q.complete) return "complete";
+      const objs = Array.isArray(q.objectives) ? q.objectives : [];
+      if (!objs.length) return "default";
+      const activeObjs = objs.filter(o => !o.finished);
+      const list = activeObjs.length ? activeObjs : objs;
+
+      let hasKill = false;
+      let hasLoot = false;
+      let hasSlayLoot = false;
+      let hasInteract = false;
+
+      const interactRe = /\b(habla|hablar|inspecciona|investiga|explora|descubre|activa|examina|lee|usa|enciende|toca|entrega|ll[eé]vale|escolta|protege|defiende|visit|speak|talk|inspect|investigate|explore|discover|activate|examine|read|use|deliver|escort|protect|defend|signal|plant|place|free|rescue|libera|rescata)\b/i;
+      const killWordRe = /\b(slain|killed|dead|muert[oa]s?|derrotad[oa]s?|asesinad[oa]s?|eliminad[oa]s?|abatid[oa]s?)\b/i;
+      const dropPartRe = /\b(ojo|ojos|colmillo|colmillos|brazal|brazales|collar|collares|piel|pieles|pelaje|oreja|orejas|cabeza|cabezas|cuerno|cuernos|garra|garras|ala|alas|sangre|coraz[oó]n|pezu[nñ]a|escama|escamas|pluma|plumas|carne|hueso|huesos|cr[aá]neo|insignia|medall[oó]n|bandana|pa[nñ]uelo|pata|patas|diente|dientes|gl[aá]ndula|veneno|esencia|coraza|caparaz[oó]n|eye|eyes|fang|fangs|bracer|bracers|necklace|pelt|pelts|hide|ear|ears|head|heads|horn|horns|claw|claws|wing|wings|blood|heart|hoof|scale|scales|feather|meat|bone|bones|skull|insignia|bandana|paw|tooth|teeth|tusk|tusks|venom|ichor|gland|talon|snout|mane|tail|shell)\b/i;
+      const gatherWordRe = /\b(caja|cajas|caj[oó]n|saco|sacos|cofre|cofres|hierba|flor|flores|ra[ií]z|ra[ií]ces|mineral|mena|piedra|cristal|gema|reliquia|pergamino|libro|carta|nota|diario|llave|agua|vial|frasco|barril|madera|le[nñ]a|fruta|seta|hongo|huevo|huevos|herramienta|suministro|suministros|paquete|bolsa|crate|crates|chest|herb|flower|root|ore|stone|crystal|gem|relic|scroll|book|letter|note|journal|key|water|vial|barrel|wood|fruit|mushroom|egg|eggs|tool|supplies|supply|package|sack|bag|artifact|plan|plans|blueprint)\b/i;
+
+      for (const o of list) {
+        const typ = String(o.type || "").toLowerCase();
+        const txt = String(o.text || "");
+        if (typ === "monster") {
+          hasKill = true;
+        } else if (typ === "object" || typ === "event" || typ === "reputation" || typ === "log") {
+          hasInteract = true;
+        } else if (typ === "item") {
+          if (dropPartRe.test(txt)) hasSlayLoot = true;
+          else hasLoot = true;
+        } else {
+          if (interactRe.test(txt)) {
+            hasInteract = true;
+          } else if (killWordRe.test(txt)) {
+            hasKill = true;
+          } else if (dropPartRe.test(txt)) {
+            hasSlayLoot = true;
+          } else if (gatherWordRe.test(txt)) {
+            hasLoot = true;
+          } else if (/^\s*\d+\s*\/\s*\d+\s+/.test(txt) || /:\s*\d+\s*\/\s*\d+\s*$/.test(txt)) {
+            hasKill = true;
+          } else {
+            hasInteract = true;
+          }
+        }
+      }
+
+      if (hasSlayLoot || (hasKill && hasLoot)) return "slay_loot";
+      if (hasKill) return "kill";
+      if (hasLoot) return "loot";
+      if (hasInteract) return "interact";
+      return "default";
+    }
+
+    function makeQuestPinGlyph(kind) {
+      if (kind === "complete") return "?";
+      if (kind === "kill") {
+        // Espada limpia para misiones de matar enemigos
+        return `<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M20.5 3.5l-1.2 4.8-7.4 7.4 1.8 1.8-1.4 1.4-2.1-2.1-3.1 3.1a1.3 1.3 0 0 1-1.9-1.9l3.1-3.1-2.1-2.1 1.4-1.4 1.8 1.8 7.4-7.4 4.8-1.2z"/></svg>`;
+      }
+      if (kind === "slay_loot") {
+        // Calavera + espada (matar enemigos para recoger botin / ojos / colmillos)
+        return `<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M9.5 4C6 4 3.5 6.4 3.5 9.6c0 1.9.9 3.4 2.3 4.3V16c0 .8.6 1.5 1.5 1.5h4.4c.8 0 1.5-.7 1.5-1.5v-2.1c1.4-.9 2.3-2.4 2.3-4.3C15.5 6.4 13 4 9.5 4zm-2.3 7.2a1.3 1.3 0 1 1 0-2.6 1.3 1.3 0 0 1 0 2.6zm4.6 0a1.3 1.3 0 1 1 0-2.6 1.3 1.3 0 0 1 0 2.6z"/><path d="M21.2 4.2l-1 3.6-4.2 4.2 1.1 1.1-1.2 1.2-1.3-1.3-1.8 1.8a1 1 0 0 1-1.4-1.4l1.8-1.8-1.3-1.3 1.2-1.2 1.1 1.1 4.2-4.2 3.6-1z"/></svg>`;
+      }
+      if (kind === "loot") {
+        // Bolsa de recoleccion / botin
+        return `<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M9 3h6l-1.3 3.2A6.8 6.8 0 0 1 19 12.8V16a4.5 4.5 0 0 1-4.5 4.5h-5A4.5 4.5 0 0 1 5 16v-3.2a6.8 6.8 0 0 1 5.3-6.6L9 3zm1 5.2h4v1.6h-4V8.2z"/></svg>`;
+      }
+      if (kind === "interact") {
+        // Engranaje clasico de interaccion de World of Warcraft
+        return `<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M10.4 2.2h3.2l.6 2.5a7.5 7.5 0 0 1 1.9.8l2.2-1.3 2.3 2.3-1.3 2.2c.3.6.6 1.2.8 1.9l2.5.6v3.2l-2.5.6a7.5 7.5 0 0 1-.8 1.9l1.3 2.2-2.3 2.3-2.2-1.3a7.5 7.5 0 0 1-1.9.8l-.6 2.5h-3.2l-.6-2.5a7.5 7.5 0 0 1-1.9-.8l-2.2 1.3-2.3-2.3 1.3-2.2a7.5 7.5 0 0 1-.8-1.9l-2.5-.6v-3.2l2.5-.6a7.5 7.5 0 0 1 .8-1.9L3.4 6.5l2.3-2.3 2.2 1.3c.6-.3 1.2-.6 1.9-.8l.6-2.5zM12 8.7a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6z"/></svg>`;
+      }
+      return "!";
+    }
+
+    function getQuestKindLabel(kind) {
+      const en = isUiEn();
+      if (kind === "complete") return en ? "Turn in" : "Entregar";
+      if (kind === "kill") return en ? "Kill" : "Matar";
+      if (kind === "slay_loot") return en ? "Kill & Loot" : "Matar y recoger";
+      if (kind === "loot") return en ? "Gather" : "Recolección";
+      if (kind === "interact") return en ? "Interact" : "Interactuar";
+      return en ? "Objective" : "Objetivo";
+    }
+
+    function highlightQuestArea(questId, active) {
+      const shapes = questAreasById.get(questId);
+      if (!shapes || !shapes.length) return;
+      shapes.forEach((sh) => {
+        sh.setStyle(active
+          ? { fillOpacity: 0.34, opacity: 0.92, weight: 2.2 }
+          : { fillOpacity: 0.16, opacity: 0.52, weight: 1.4 }
+        );
+      });
+    }
+
     function renderQuests(quests) {
       const questList = document.getElementById("questList");
       const questCount = document.getElementById("questCount");
@@ -2854,9 +2957,11 @@
       const playerLevel = latestData ? latestData.level : 0;
       const displayMapId = getDisplayedMapId();
 
+      questAreasLayer.clearLayers();
       questActiveLayer.clearLayers();
       questDoneLayer.clearLayers();
       questMarkersById.clear();
+      questAreasById.clear();
       questList.innerHTML = "";
 
       const filtered = quests.filter((q) => {
@@ -2958,6 +3063,7 @@
             : (q.category && q.category.toLowerCase() !== grp.zoneName.toLowerCase() ? q.category : "");
 
           let marker = null;
+          const qKind = classifyQuestObjective(q);
           if (pinCoords) {
             const qlatlng = wowToLatLng(pinCoords.x, pinCoords.y);
             const pinCls = q.complete ? "done" : ("diff-" + diff);
@@ -2965,18 +3071,48 @@
               className: "",
               iconSize: [28, 28],
               iconAnchor: [14, 14],
-              html: `<div class="quest-pin ${pinCls}">${q.complete ? "?" : "!"}</div>`
+              html: `<div class="quest-pin ${pinCls}">${makeQuestPinGlyph(qKind)}</div>`
             });
+
+            // Zona celeste semitransparente donde se realiza la mision activa
+            if (!q.complete) {
+              const areaList = (Array.isArray(q.areas) && q.areas.length > 0 && Number(q.targetMapId) === Number(displayMapId))
+                ? q.areas
+                : [[pinCoords.x, pinCoords.y, qKind === "interact" ? 0.028 : 0.048]];
+              const shapes = [];
+              areaList.forEach((ar) => {
+                if (!Array.isArray(ar) || ar.length < 3) return;
+                const ax = Number(ar[0]), ay = Number(ar[1]), rad = Number(ar[2]);
+                if (!Number.isFinite(ax) || !Number.isFinite(ay) || !Number.isFinite(rad)) return;
+                const radiusUnits = Math.max(2.6, Math.min(11.5, rad * 118));
+                const blob = L.circle(wowToLatLng(ax, ay), {
+                  radius: radiusUnits,
+                  color: "#7dd3fc",
+                  weight: 1.4,
+                  opacity: 0.52,
+                  dashArray: "5 4",
+                  fillColor: "#38bdf8",
+                  fillOpacity: 0.16,
+                  interactive: false
+                }).addTo(questAreasLayer);
+                shapes.push(blob);
+              });
+              if (shapes.length) questAreasById.set(q.id, shapes);
+            }
+
             const objHtml = (q.objectives || [])
               .map(o => `<div style="margin-top:3px; opacity:${o.finished ? 0.6 : 1};">${o.finished ? "✓" : "•"} ${escapeHtml(o.text)}</div>`)
               .join("");
             const distPart = !previewMap ? ` · ${formatDistanceToPlayerHtml(pinCoords.x, pinCoords.y)}` : "";
             const distHtml = `<div style="margin-top:5px; font-size:0.75rem; color:#9eb0c7;">Coords: ${(pinCoords.x * 100).toFixed(1)}, ${(pinCoords.y * 100).toFixed(1)}${distPart}</div>`;
-            const gpsAction = `<div class="popup-btn-row"><button class="popup-btn" onclick="window.setGpsTarget(${Number(displayMapId)}, ${pinCoords.x}, ${pinCoords.y}, '${escapeHtml(q.title).replace(/'/g, "\\'")}')">${isEn() ? "GPS Route" : "Trazar ruta GPS"}</button></div>`;
+            const gpsAction = `<div class="popup-btn-row"><button class="popup-btn" onclick="window.setGpsTarget(${Number(displayMapId)}, ${pinCoords.x}, ${pinCoords.y}, '${escapeHtml(q.title).replace(/'/g, "\\'")}')">${isUiEn() ? "GPS Route" : "Trazar ruta GPS"}</button></div>`;
             const targetLayer = q.complete ? questDoneLayer : questActiveLayer;
-            const lvlBadge = `<span class="quest-badge diff-${diff}" style="margin-right:6px;">${isEn() ? "Lv." : "Nv."}${q.level || "?"}</span>`;
+            const lvlBadge = `<span class="quest-badge diff-${diff}" style="margin-right:5px;">${isUiEn() ? "Lv." : "Nv."}${q.level || "?"}</span>`;
+            const kindBadge = `<span style="display:inline-block; margin-left:5px; padding:1px 6px; border-radius:999px; font-size:0.66rem; font-weight:700; background:rgba(56,189,248,0.18); color:#7dd3fc; border:1px solid rgba(56,189,248,0.38);">${escapeHtml(getQuestKindLabel(qKind))}</span>`;
             marker = L.marker(qlatlng, { icon: qIcon, zIndexOffset: q.complete ? 420 : (diff === "gray" ? 120 : 280) })
-              .bindPopup(`<div>${lvlBadge}<b style="color:#f3d796;">${escapeHtml(q.title)}</b></div>${objHtml}${distHtml}${gpsAction}`)
+              .bindPopup(`<div>${lvlBadge}<b style="color:#f3d796;">${escapeHtml(q.title)}</b>${kindBadge}</div>${objHtml}${distHtml}${gpsAction}`)
+              .on("popupopen", () => highlightQuestArea(q.id, true))
+              .on("popupclose", () => highlightQuestArea(q.id, false))
               .addTo(targetLayer);
             questMarkersById.set(q.id, marker);
           }
@@ -2997,6 +3133,8 @@
             ${extraMeta ? `<div class="quest-zone-tag">${escapeHtml(extraMeta)}</div>` : ''}
             ${(q.objectives || []).map(o => `<div class="quest-obj ${o.finished ? "done" : ""}">${escapeHtml(o.text)}</div>`).join("")}
           `;
+          item.onmouseenter = () => highlightQuestArea(q.id, true);
+          item.onmouseleave = () => highlightQuestArea(q.id, false);
           item.onclick = () => {
             if (isRemoteZone) {
               if (isCompactScreen()) closeQuestPanel();
@@ -3085,6 +3223,7 @@
       };
       toggle(questActiveLayer, layerState.activeQuests);
       toggle(questDoneLayer, layerState.doneQuests);
+      toggle(questAreasLayer, layerState.questAreas);
       toggle(partyLayer, !previewMap && layerState.party);
       toggle(customPinsLayer, layerState.customPins);
       toggle(transportLayer, layerState.transport);
@@ -3332,6 +3471,7 @@
     };
     bindLayerCheck("chkActiveQuests", "activeQuests");
     bindLayerCheck("chkDoneQuests", "doneQuests");
+    bindLayerCheck("chkQuestAreas", "questAreas");
     bindLayerCheck("chkParty", "party", () => latestData && renderParty(latestData.party || []));
     bindLayerCheck("chkCustomPins", "customPins", () => latestData && renderCustomPins(getDisplayedMapId()));
     bindLayerCheck("chkTransport", "transport", () => renderTransport(getDisplayedMapId()));
@@ -3399,7 +3539,7 @@
         fAll: "Todas", fZone: "Esta zona", fActive: "Activas", fDone: "Listas", fClass: "Clase", fSeasonal: "Estacional",
         mobileQuests: "Misiones", mobileBags: "Bolsas",
         layersTitle: "Capas del mapa",
-        lActive: "Misiones activas (!)", lDone: "Misiones listas (?)", lParty: "Grupo", lCustom: "Pines propios",
+        lActive: "Misiones activas", lDone: "Misiones listas (?)", lAreas: "Áreas de misión (celeste)", lParty: "Grupo", lCustom: "Pines propios",
         lTransport: "Transporte y vuelos", lRepair: "Reparar / Vender (yunque)", lMail: "Correo y Subastas",
         lClassTr: "Instructores de clase", lProfTr: "Instructores de profesión", lLinks: "Enlaces entre zonas",
         lTrail: "Rastro recorrido", lGrid: "Grilla cartográfica",
@@ -3426,7 +3566,7 @@
         fAll: "All", fZone: "This zone", fActive: "Active", fDone: "Ready", fClass: "Class", fSeasonal: "Seasonal",
         mobileQuests: "Quests", mobileBags: "Bags",
         layersTitle: "Map layers",
-        lActive: "Active quests (!)", lDone: "Ready quests (?)", lParty: "Party", lCustom: "Custom pins",
+        lActive: "Active quests", lDone: "Ready quests (?)", lAreas: "Quest areas (cyan)", lParty: "Party", lCustom: "Custom pins",
         lTransport: "Transport & flights", lRepair: "Repair / Vendors (anvil)", lMail: "Mail & Auctions",
         lClassTr: "Class trainers", lProfTr: "Profession trainers", lLinks: "Zone links",
         lTrail: "Breadcrumb trail", lGrid: "Coordinate grid",
@@ -3465,6 +3605,7 @@
       setTxt("layersTitleLbl", t.layersTitle);
       setTxt("lblActiveQuests", t.lActive);
       setTxt("lblDoneQuests", t.lDone);
+      setTxt("lblQuestAreas", t.lAreas);
       setTxt("lblParty", t.lParty);
       setTxt("lblCustomPins", t.lCustom);
       setTxt("lblTransport", t.lTransport);
