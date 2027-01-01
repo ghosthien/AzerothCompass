@@ -46,29 +46,61 @@ local function FormatInt(n)
     return tostring(math.floor(n))
 end
 
-local function GetQuestDifficultyTier(questLevel)
+local function GetQuestDifficultyTier(questLevel, questID)
     if not questLevel or questLevel <= 0 then
         return "yellow"
     end
+    -- 1) API oficial de WoW: Forever (12.0): color exacto que muestra el registro de misiones del juego
+    if questID and questID > 0 and C_PlayerInfo and C_PlayerInfo.GetContentDifficultyQuestForPlayer then
+        local hasData = (not HaveQuestData) or (select(2, pcall(HaveQuestData, questID)) == true)
+        if hasData then
+            local okD, diffEnum = pcall(C_PlayerInfo.GetContentDifficultyQuestForPlayer, questID)
+            local d = okD and SafeNum(diffEnum) or nil
+            if d ~= nil then
+                local e = Enum and Enum.RelativeContentDifficulty
+                if (e and d == e.Trivial) or d == 0 then return "gray" end
+                if (e and d == e.Easy) or d == 1 then return "green" end
+                if (e and d == e.Fair) or d == 2 then return "yellow" end
+                if (e and d == e.Difficult) or d == 3 then return "orange" end
+                if (e and d == e.Impossible) or d == 4 then return "red" end
+            end
+        end
+    end
+    -- 2) Respaldo exacto con rango trivial nativo de Forever/Classic
+    local okPL, pLvlRaw = pcall(UnitLevel, "player")
+    local pLvl = okPL and SafeNum(pLvlRaw) or nil
+    if pLvl and pLvl > 0 then
+        local greenRange = nil
+        if C_QuestLog and C_QuestLog.GetTrivialRange then
+            local okTR, tr = pcall(C_QuestLog.GetTrivialRange)
+            if okTR then greenRange = SafeNum(tr) end
+        elseif GetQuestGreenRange then
+            local okGR, gr = pcall(GetQuestGreenRange)
+            if okGR then greenRange = SafeNum(gr) end
+        end
+        if not greenRange then
+            if pLvl <= 9 then greenRange = 5
+            elseif pLvl <= 49 then greenRange = math.floor(pLvl / 10) + 5
+            elseif pLvl <= 59 then greenRange = 11
+            else greenRange = 12 end
+        end
+        local diff = questLevel - pLvl
+        if diff >= 5 then return "red" end
+        if diff >= 3 then return "orange" end
+        if diff >= -2 then return "yellow" end
+        if (-diff) < greenRange then return "green" end
+        return "gray"
+    end
+    -- 3) Ultimo respaldo: GetQuestDifficultyColor
     if GetQuestDifficultyColor then
         local ok, color = pcall(GetQuestDifficultyColor, questLevel)
         if ok and type(color) == "table" then
             local font = SafeStr(color.font):lower()
-            -- Buscar con prefijo "_" porque todas las fuentes empiezan por "questdifficulty_"
             if font:find("_impossible", 1, true) then return "red" end
             if font:find("_verydifficult", 1, true) then return "orange" end
             if font:find("_difficult", 1, true) then return "yellow" end
             if font:find("_standard", 1, true) then return "green" end
             if font:find("_trivial", 1, true) then return "gray" end
-
-            local r, g, b = SafeNum(color.r), SafeNum(color.g), SafeNum(color.b)
-            if r and g and b then
-                if r < 0.6 and g < 0.6 and b < 0.6 then return "gray" end
-                if g >= 0.7 and r < 0.5 then return "green" end
-                if r >= 0.9 and g >= 0.8 and b < 0.3 then return "yellow" end
-                if r >= 0.9 and g >= 0.4 and g < 0.8 then return "orange" end
-                if r >= 0.9 and g < 0.3 then return "red" end
-            end
         end
     end
     return ""
@@ -906,7 +938,7 @@ local function CollectQuests(currentMapID, inInstance)
                         xp = qXp,
                         tag = qTag,
                         kind = qKind or "",
-                        difficulty = GetQuestDifficultyTier(level),
+                        difficulty = GetQuestDifficultyTier(level, qid),
                         category = currentHeader,
                         complete = isComplete,
                         x = qx,

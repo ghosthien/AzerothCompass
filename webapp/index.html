@@ -2938,6 +2938,11 @@
     }
 
     function getQuestDifficulty(quest, playerLevel) {
+      // Priorizar el color exacto reportado por WoW: Forever (C_PlayerInfo.GetContentDifficultyQuestForPlayer)
+      const valid = ["gray", "green", "yellow", "orange", "red"];
+      if (quest.difficulty && valid.includes(quest.difficulty)) {
+        return quest.difficulty;
+      }
       const qLvl = Number(quest.level);
       const pLvl = Number(playerLevel);
       if (qLvl > 0 && pLvl > 0) {
@@ -2945,12 +2950,8 @@
         if (diff >= 5) return "red";
         if (diff >= 3) return "orange";
         if (diff >= -2) return "yellow";
-        if (-diff <= getQuestGreenRange(pLvl)) return "green";
+        if (-diff < getQuestGreenRange(pLvl)) return "green";
         return "gray";
-      }
-      const valid = ["gray", "green", "yellow", "orange", "red"];
-      if (quest.difficulty && valid.includes(quest.difficulty)) {
-        return quest.difficulty;
       }
       return "yellow";
     }
