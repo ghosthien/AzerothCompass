@@ -4,6 +4,7 @@ NS.hasQuestUpdate = false
 local lastSavedQuestSig = nil
 local lastStreamQuests = nil
 local lastStreamBagSig = nil
+local lastStreamCorpseSig = nil
 local liveDeltaPending = false
 local f = CreateFrame("Frame")
 
@@ -461,6 +462,51 @@ local function CollectParty(currentMapID, inInstance)
     return members
 end
 
+local function CollectCorpse(currentMapID, inInstance)
+    if inInstance or not C_DeathInfo or not C_DeathInfo.GetCorpseMapPosition then
+        return nil
+    end
+
+    local function readOn(mid)
+        if not mid then return nil end
+        local okPos, pos = pcall(C_DeathInfo.GetCorpseMapPosition, mid)
+        if okPos and pos and pos.GetXY then
+            local okXY, x, y = pcall(pos.GetXY, pos)
+            local cx, cy = okXY and SafeNum(x) or nil, okXY and SafeNum(y) or nil
+            if cx and cy and (cx > 0 or cy > 0) and cx <= 1 and cy <= 1 then
+                return { mapId = math.floor(mid), x = cx, y = cy }
+            end
+        end
+        return nil
+    end
+
+    -- 1) Probar primero el mapa actual (rapido)
+    local cur = readOn(currentMapID)
+    if cur then return cur end
+
+    -- 2) Si el jugador esta muerto/fantasma en una zona vecina (ej. resucito en otro cementerio),
+    --    buscar su cadaver en las demas zonas del mundo.
+    local okDead, isDead = pcall(UnitIsDeadOrGhost, "player")
+    if okDead and SafeBool(isDead) then
+        local edgeFallback = nil
+        for _, zid in ipairs(GetWorldZoneIDs()) do
+            if not currentMapID or zid ~= math.floor(currentMapID) then
+                local found = readOn(zid)
+                if found then
+                    if IsInteriorPin(found.x, found.y) then
+                        return found
+                    elseif not edgeFallback then
+                        edgeFallback = found
+                    end
+                end
+            end
+        end
+        return edgeFallback
+    end
+
+    return nil
+end
+
 local function CollectBags()
     local totalSlots = 0
     local freeSlots = 0
@@ -654,6 +700,7 @@ local function BuildPayload(event)
     local quests = CollectQuests(mapID, inInstance)
     local party = CollectParty(mapID, inInstance)
     local bags = CollectBags()
+    local corpse = CollectCorpse(mapID, inInstance)
 
     local qParts = {}
     local sigParts = {}
@@ -719,8 +766,13 @@ local function BuildPayload(event)
     local playerClass = (okPClass and SafeStr(playerClassRaw)) or ""
     local playerLevel = (okPLevel and SafeNum(pLevelRaw)) or 0
 
+    local corpseJson = corpse and string.format(
+        '{"mapId":%d,"x":%s,"y":%s}',
+        corpse.mapId, FormatNum(corpse.x), FormatNum(corpse.y)
+    ) or "null"
+
     local json = string.format(
-        '{"player":%s,"class":%s,"level":%d,"mapId":%s,"zone":%s,"subZone":%s,"inInstance":%s,"instanceType":%s,"x":%s,"y":%s,"facing":%s,"timestamp":%d,"bags":%s,"quests":[%s],"party":[%s]}',
+        '{"player":%s,"class":%s,"level":%d,"mapId":%s,"zone":%s,"subZone":%s,"inInstance":%s,"instanceType":%s,"x":%s,"y":%s,"facing":%s,"timestamp":%d,"corpse":%s,"bags":%s,"quests":[%s],"party":[%s]}',
         JsonEscape(playerName),
         JsonEscape(playerClass),
         math.floor(playerLevel),
@@ -733,6 +785,7 @@ local function BuildPayload(event)
         FormatNum(py),
         FormatNum(facing),
         time(),
+        corpseJson,
         bagsJson,
         table.concat(qParts, ","),
         table.concat(pParts, ",")
@@ -828,6 +881,7 @@ local function SyncLiveDelta(forceFullQuests)
 
     local quests = CollectQuests(mapID, inInstance)
     local bags = CollectBags()
+    local corpse = CollectCorpse(mapID, inInstance)
 
     local curMap = {}
     for _, q in ipairs(quests) do
@@ -836,11 +890,14 @@ local function SyncLiveDelta(forceFullQuests)
 
     local bagSig = string.format("%d\t%d\t%d\t%d\t%d",
         bags.free or 0, bags.total or 0, bags.money or 0, bags.junkCount or 0, bags.junkCopper or 0)
+    local corpseSig = corpse and string.format("%d\t%s\t%s",
+        corpse.mapId, EncodeCoord1000(corpse.x), EncodeCoord1000(corpse.y)) or ""
 
     -- Primera inicializacion en sesion: establecemos linea base sin saturar al entrar
     if lastStreamQuests == nil and not forceFullQuests then
         lastStreamQuests = curMap
         lastStreamBagSig = bagSig
+        lastStreamCorpseSig = corpseSig
         return
     end
     lastStreamQuests = lastStreamQuests or {}
@@ -873,8 +930,18 @@ local function SyncLiveDelta(forceFullQuests)
         table.insert(lines, "B\t" .. bagSig)
     end
 
+    -- 4) Posicion del cadaver en vivo (aparece al morir y desaparece al revivir)
+    if forceFullQuests or corpseSig ~= lastStreamCorpseSig then
+        if corpseSig ~= "" then
+            table.insert(lines, "C\t" .. corpseSig)
+        else
+            table.insert(lines, "C")
+        end
+    end
+
     lastStreamQuests = curMap
     lastStreamBagSig = bagSig
+    lastStreamCorpseSig = corpseSig
 
     if #lines > 0 then
         FlushStreamLines(lines)
@@ -1543,6 +1610,9 @@ pcall(f.RegisterEvent, f, "QUEST_TURNED_IN")
 f:RegisterEvent("GROUP_ROSTER_UPDATE")
 f:RegisterEvent("BAG_UPDATE_DELAYED")
 pcall(f.RegisterEvent, f, "PLAYER_MONEY")
+pcall(f.RegisterEvent, f, "PLAYER_DEAD")
+pcall(f.RegisterEvent, f, "PLAYER_ALIVE")
+pcall(f.RegisterEvent, f, "PLAYER_UNGHOST")
 f:RegisterEvent("MERCHANT_SHOW")
 f:RegisterEvent("PLAYER_LOGOUT")
 
@@ -1575,7 +1645,8 @@ f:SetScript("OnEvent", function(_, event)
             end
         end
     elseif event == "QUEST_LOG_UPDATE" or event == "QUEST_ACCEPTED" or event == "QUEST_REMOVED"
-        or event == "QUEST_TURNED_IN" or event == "BAG_UPDATE_DELAYED" or event == "PLAYER_MONEY" then
+        or event == "QUEST_TURNED_IN" or event == "BAG_UPDATE_DELAYED" or event == "PLAYER_MONEY"
+        or event == "PLAYER_DEAD" or event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST" then
         ScheduleLiveDelta()
     end
 end)

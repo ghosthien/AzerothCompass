@@ -109,6 +109,7 @@ LATEST_STATE = {
     "inCombat": False,
     "hasQuestUpdate": False,
     "questRev": 0,
+    "corpse": None,
     "x": 0.4820,
     "y": 0.3650,
     "facing": 0.78,
@@ -388,6 +389,7 @@ def apply_live_delta(payload_text: str):
 
     added, updated, deleted = 0, 0, 0
     bags_changed = False
+    corpse_changed = False
 
     for line in payload_text.split("\n"):
         if not line:
@@ -493,7 +495,19 @@ def apply_live_delta(payload_text: str):
             LATEST_STATE["bags"] = bags
             bags_changed = True
 
-    if added or updated or deleted or bags_changed:
+        elif kind == "C":
+            if len(parts) >= 4 and parts[1].isdigit():
+                cx = _parse_coord1000(parts[2])
+                cy = _parse_coord1000(parts[3])
+                if cx is not None and cy is not None:
+                    LATEST_STATE["corpse"] = {"mapId": int(parts[1]), "x": cx, "y": cy}
+                    corpse_changed = True
+            else:
+                if LATEST_STATE.get("corpse") is not None:
+                    LATEST_STATE["corpse"] = None
+                    corpse_changed = True
+
+    if added or updated or deleted or bags_changed or corpse_changed:
         remap_quests_for_map(
             quests,
             LATEST_STATE.get("mapId"),
@@ -502,10 +516,13 @@ def apply_live_delta(payload_text: str):
         LATEST_STATE["hasQuestUpdate"] = False
         LATEST_STATE["questRev"] = int(LATEST_STATE.get("questRev", 0)) + 1
         LATEST_STATE["timestamp"] = int(time.time())
+        corpse_txt = ""
+        if corpse_changed:
+            corpse_txt = ", cadaver marcado" if LATEST_STATE.get("corpse") else ", resucitado"
         print(
             f"[PIXEL-LIVE] Sincronizado sin /reload -> "
             f"+{added} nueva(s), ~{updated} act., -{deleted} entregada(s)"
-            f"{', bolsas/oro actualizados' if bags_changed else ''}"
+            f"{', bolsas/oro actualizados' if bags_changed else ''}{corpse_txt}"
         )
         asyncio.create_task(broadcast(LATEST_STATE))
 

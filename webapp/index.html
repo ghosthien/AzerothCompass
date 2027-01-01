@@ -729,6 +729,19 @@
       background: #53d6ff; border: 2px solid #ffffff;
       box-shadow: 0 0 8px rgba(83, 214, 255, 0.9);
     }
+    .corpse-pin {
+      width: 30px; height: 30px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #2b384d, #111722);
+      border: 2px solid #9be7ff;
+      color: #eef8ff;
+      display: grid; place-items: center;
+      box-shadow: 0 0 16px rgba(126, 224, 255, 0.9), 0 4px 10px rgba(0, 0, 0, 0.75);
+      animation: pulseCorpse 2s ease-in-out infinite;
+    }
+    @keyframes pulseCorpse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 12px rgba(126, 224, 255, 0.8), 0 4px 10px rgba(0,0,0,0.75); }
+      50% { transform: scale(1.1); box-shadow: 0 0 22px rgba(126, 224, 255, 1), 0 4px 12px rgba(0,0,0,0.85); }
+    }
 
     .leaflet-popup-content-wrapper {
       background: #141923; color: #f0eadc; border: 1px solid rgba(200, 164, 93, 0.55);
@@ -1112,6 +1125,7 @@
     const questActiveLayer = L.layerGroup().addTo(map);
     const questDoneLayer = L.layerGroup().addTo(map);
     const partyLayer = L.layerGroup().addTo(map);
+    const corpseLayer = L.layerGroup().addTo(map);
     const customPinsLayer = L.layerGroup().addTo(map);
 
     const layerState = {
@@ -1894,9 +1908,9 @@
       bar.classList.add("visible");
     }
 
-    window.setGpsTarget = function(mapId, x, y, label) {
+    window.setGpsTarget = function(mapId, x, y, label, isCorpse = false) {
       map.closePopup();
-      gpsTarget = { mapId: Number(mapId), x: Number(x), y: Number(y), label: String(label || "Objetivo") };
+      gpsTarget = { mapId: Number(mapId), x: Number(x), y: Number(y), label: String(label || "Objetivo"), isCorpse: !!isCorpse };
       gpsLine = null;
       gpsEndDot = null;
       if (latestData && Number(latestData.mapId) === Number(mapId)) {
@@ -1969,6 +1983,7 @@
       if (latestData) {
         renderQuests(Array.isArray(latestData.quests) ? latestData.quests : []);
         renderCustomPins(targetId);
+        renderCorpse(latestData.corpse, targetId);
       }
       renderTransport(targetId);
       renderServices(targetId);
@@ -1994,6 +2009,7 @@
         renderQuests(Array.isArray(latestData.quests) ? latestData.quests : []);
         renderParty(Array.isArray(latestData.party) ? latestData.party : []);
         renderCustomPins(latestData.mapId);
+        renderCorpse(latestData.corpse, latestData.mapId);
         renderTransport(latestData.mapId);
         renderServices(latestData.mapId);
         renderZoneLinks(latestData.mapId);
@@ -2787,6 +2803,40 @@
       });
     }
 
+    function renderCorpse(corpse, displayMapId) {
+      corpseLayer.clearLayers();
+      if (!corpse || typeof corpse.x !== "number" || typeof corpse.y !== "number" || !corpse.mapId) {
+        if (gpsTarget && gpsTarget.isCorpse) clearGpsTarget(true);
+        return;
+      }
+      if (!displayMapId || Number(corpse.mapId) !== Number(displayMapId)) return;
+
+      const isEn = typeof aboutLang === "string" && aboutLang === "en";
+      const label = isEn ? "Your Corpse" : "Tu cadáver";
+      const gpsBtnTxt = isEn ? "GPS Route to Corpse" : "Ruta GPS al cadáver";
+      const distPart = !previewMap ? `<br/>${isEn ? "Distance" : "Distancia"}: <b style="color:#9be7ff;">${formatDistanceToPlayerHtml(corpse.x, corpse.y)}</b>` : "";
+      const icon = L.divIcon({
+        className: "",
+        iconSize: [30, 30],
+        iconAnchor: [15, 15],
+        html: `<div class="corpse-pin" title="${label}"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21h14"/><path d="M7 21V11a5 5 0 0 1 10 0v10"/><path d="M12 9v5"/><path d="M9.5 11.5h5"/></svg></div>`
+      });
+      const popupHtml = `
+        <div>
+          <b style="color:#9be7ff;">${label}</b>
+          <div style="font-size:0.78rem; color:#9eb0c7; margin-top:3px;">
+            Coords: ${(corpse.x * 100).toFixed(1)}, ${(corpse.y * 100).toFixed(1)}${distPart}
+          </div>
+          <div class="popup-btn-row">
+            <button class="popup-btn" onclick="window.setGpsTarget(${Number(corpse.mapId)}, ${corpse.x}, ${corpse.y}, '${label}', true)">${gpsBtnTxt}</button>
+          </div>
+        </div>
+      `;
+      L.marker(wowToLatLng(corpse.x, corpse.y), { icon, zIndexOffset: 700 })
+        .bindPopup(popupHtml)
+        .addTo(corpseLayer);
+    }
+
     function renderParty(members) {
       partyLayer.clearLayers();
       if (!layerState.party) return;
@@ -2914,6 +2964,7 @@
       if (questsChanged) {
         renderQuests(Array.isArray(data.quests) ? data.quests : []);
         renderBags(data.bags);
+        renderCorpse(data.corpse, getDisplayedMapId());
         if (!previewMap) {
           renderParty(Array.isArray(data.party) ? data.party : []);
           renderCustomPins(data.mapId);
