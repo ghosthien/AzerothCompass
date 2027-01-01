@@ -34,10 +34,9 @@ if not exist "%APP_DIR%\.venv\Scripts\pythonw.exe" (
 )
 
 (
-    echo Set fso = CreateObject^("Scripting.FileSystemObject"^)
     echo Set sh = CreateObject^("WScript.Shell"^)
     echo sh.CurrentDirectory = "%APP_DIR%"
-    echo sh.Run """%APP_DIR%\.venv\Scripts\pythonw.exe"" ""%APP_DIR%\bridge\bridge.py""", 0, False
+    echo sh.Run """%APP_DIR%\.venv\Scripts\pythonw.exe"" ""%APP_DIR%\bridge\tray_app.py""", 0, False
 ) > "%VBS_FILE%"
 
 if exist "%VBS_FILE%" (
@@ -46,12 +45,12 @@ if exist "%VBS_FILE%" (
     echo Que hace exactamente:
     echo   - Crea un lanzador liviano en tu carpeta Inicio de Windows:
     echo     %VBS_FILE%
-    echo   - Al encender tu PC, el puente local de AzerothCompass arranca solo
-    echo     en segundo plano (sin ventana negra), listo para abrir en tu iPad/celular.
+    echo   - Al encender tu PC, AzerothCompass aparece directo como icono del
+    echo     fantasma en tu bandeja del sistema ^(junto al reloj, sin consola negra^).
     echo   - No modifica el Registro de Windows ni requiere permisos de administrador.
     echo.
-    echo Para DESACTIVARLO en cualquier momento, vuelve a hacer doble clic en
-    echo este mismo archivo (auto_inicio_windows.bat).
+    echo Para DESACTIVARLO en cualquier momento, haz clic derecho en el fantasma
+    echo de la bandeja ^(desmarcar "Iniciar con Windows"^) o vuelve a abrir este archivo.
 ) else (
     echo [ERROR] No se pudo crear el archivo de inicio automatico.
 )

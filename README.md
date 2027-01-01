@@ -41,13 +41,18 @@ For security reasons, World of Warcraft addons run in a sandbox and **cannot ope
    - You do **not** need to place the bridge inside `World of Warcraft\_forever_\Interface\AddOns\` (only the addon goes there). The bridge auto-detects your WoW: Forever installation automatically.
 2. **Important:** Always keep **`iniciar_windows.bat`** (or **`iniciar_mac_linux.sh`**) **inside that extracted folder** next to `bridge/` and `webapp/` — do **not** move the `.bat` file by itself to your Desktop, or it won't find the bridge files.
    - *Windows tip:* If you want a Desktop icon, right-click `iniciar_windows.bat` → **Create shortcut** (or *Send to → Desktop*) and move only the **shortcut**.
-3. Start the bridge:
-   - **Windows:** Double-click **`iniciar_windows.bat`**.
-   - **macOS / Linux:** Open a terminal inside that folder and run `chmod +x iniciar_mac_linux.sh && ./iniciar_mac_linux.sh`.
+3. **Choose how to start the bridge (two options):**
+   - **Option A — System Tray App (Recommended, Windows — no console window):** Double-click **`iniciar_bandeja_windows.bat`**. AzerothCompass runs quietly as the **Ghost icon in your Windows System Tray** (next to the clock) with a 1-click menu:
+     - *Open QR Code (iPad / Phone)* (or left-click the Ghost icon)
+     - *Open Map on this PC (2nd Monitor)*
+     - *Copy Wi-Fi Link*
+     - **Start with Windows** checkbox (1-click toggle using only your standard Windows `Startup` folder — no Registry edits, no admin rights; next time you boot your PC, the Ghost icon starts automatically in < 1 second without opening any console)
+     - *Switch Language (EN / ES)* and *Exit*
+   - **Option B — Classic Console / Portable Mode (no tray, nothing left in background):**
+     - **Windows:** Double-click **`iniciar_windows.bat`** (shows live logs; closing the window stops the bridge immediately).
+     - **macOS / Linux:** Open a terminal inside that folder and run `chmod +x iniciar_mac_linux.sh && ./iniciar_mac_linux.sh`.
 
-On **first run only**, it automatically creates `.venv`, installs dependencies, extracts your local WoW maps (~10–15 s), and **opens the QR code page in your browser**. From the **second run onward**, it starts in **1 second** without reinstalling or re-extracting anything *(keep this folder on your PC; if you close the bridge or reboot your PC, start it again when playing)*. *(If port `8080` is busy, it automatically picks a free port, or you can pass `--port 8081`.)*
-
-- **Optional — Windows Auto-Start (no need to run the `.bat` again):** After running `iniciar_windows.bat` once, double-click **`auto_inicio_windows.bat`** to have the local bridge start silently in the background whenever Windows boots (uses only your standard Windows `Startup` folder — no Registry changes, no admin rights). Double-click `auto_inicio_windows.bat` again anytime to disable it.
+On **first run only**, either launcher automatically creates `.venv`, installs dependencies (`aiohttp`, `qrcode`, `Pillow`, `mss`, `pystray`), extracts your local WoW maps (~10–15 s), and **opens the QR code page in your browser**. From the **second run onward**, it starts in **1 second** without reinstalling or re-extracting anything *(keep this folder on your PC; you can also toggle Windows auto-start via `auto_inicio_windows.bat` or directly from the tray menu)*. *(If port `8080` is busy, it automatically picks a free port, or you can pass `--port 8081`.)*
 
 #### 3. Open on iPad, Phone, or Second Monitor
 1. Scan the **QR code** that opens on your PC using your **iPad or smartphone** (or open `http://localhost:8080` directly on a **second monitor**).
@@ -110,13 +115,18 @@ Por seguridad de Blizzard, los addons en Lua dentro de World of Warcraft **no pu
    - **No** necesitas meter el puente dentro de `World of Warcraft\_forever_\Interface\AddOns\` (ahí solo va el addon). El puente detecta tu instalación de WoW automáticamente.
 2. **Importante:** mantén **`iniciar_windows.bat`** (o **`iniciar_mac_linux.sh`**) **siempre dentro de esa misma carpeta** junto a `bridge/` y `webapp/` — **no saques el `.bat` suelto al Escritorio**, o no encontrará los archivos del puente.
    - *Tip para Windows:* si quieres abrirlo desde el Escritorio, haz **clic derecho en `iniciar_windows.bat` → Crear acceso directo** (o *Enviar a → Escritorio*) y mueve solo el **acceso directo**.
-3. Ejecuta el puente:
-   - **Windows:** doble clic en **`iniciar_windows.bat`**.
-   - **macOS / Linux:** abre una terminal dentro de esa carpeta y ejecuta `chmod +x iniciar_mac_linux.sh && ./iniciar_mac_linux.sh`.
+3. **Elige cómo iniciar el puente (dos opciones):**
+   - **Opción A — App en Bandeja del Sistema (Recomendada en Windows, sin ventana negra):** haz doble clic en **`iniciar_bandeja_windows.bat`**. AzerothCompass corre silenciosamente como el **ícono del fantasma junto al reloj de Windows** con un menú en 1 clic:
+     - *Abrir código QR (iPad / Celular)* (o clic izquierdo directo en el fantasma)
+     - *Abrir mapa en este PC (2do monitor)*
+     - *Copiar enlace Wi-Fi*
+     - Casilla **Iniciar con Windows** (activar/desactivar en 1 clic usando solo la carpeta estándar `Startup` de Windows — sin tocar el Registro ni pedir permisos de administrador; al reiniciar el PC, el fantasma arranca solo en < 1 segundo sin abrir consola)
+     - *Cambiar idioma (ES / EN)* y *Salir*
+   - **Opción B — Modo Consola clásico / portable (sin bandeja, no deja nada en segundo plano):**
+     - **Windows:** doble clic en **`iniciar_windows.bat`** (muestra los registros en vivo; al cerrar la ventana se detiene por completo).
+     - **macOS / Linux:** abre una terminal dentro de esa carpeta y ejecuta `chmod +x iniciar_mac_linux.sh && ./iniciar_mac_linux.sh`.
 
-La **primera vez únicamente**, el script crea `.venv`, instala las dependencias automáticamente, extrae tus mapas locales de WoW (~10–15 s) y **abre automáticamente la página del código QR en tu navegador**. Desde la **segunda vez en adelante**, arranca en **1 segundo** sin volver a instalar ni extraer nada *(mantén esta carpeta en tu PC; si cierras la ventana o reinicias el PC, vuelve a abrirlo cuando juegues)*. *(Si el puerto `8080` está ocupado, busca un puerto libre automáticamente o puedes pasar `--port 8081`.)*
-
-- **Opcional — Inicio automático con Windows (para no volver a abrir el `.bat`):** después de ejecutar `iniciar_windows.bat` una primera vez, haz doble clic en **`auto_inicio_windows.bat`** para que el puente local arranque solo en segundo plano al encender tu PC (usa únicamente la carpeta estándar `Startup` de Windows — sin tocar el Registro ni pedir permisos de administrador). Vuelve a hacer doble clic en `auto_inicio_windows.bat` cuando quieras desactivarlo.
+La **primera vez únicamente**, cualquiera de los lanzadores crea `.venv`, instala las dependencias automáticamente (`aiohttp`, `qrcode`, `Pillow`, `mss`, `pystray`), extrae tus mapas locales de WoW (~10–15 s) y **abre automáticamente la página del código QR en tu navegador**. Desde la **segunda vez en adelante**, arranca en **1 segundo** sin volver a instalar ni extraer nada *(mantén esta carpeta en tu PC; también puedes activar/desactivar el inicio automático desde `auto_inicio_windows.bat` o directo en el menú del fantasma)*. *(Si el puerto `8080` está ocupado, busca un puerto libre automáticamente o puedes pasar `--port 8081`.)*
 
 #### 3. Abrir en tu iPad, celular o segundo monitor
 1. Escanea el **código QR** que se abrió en tu PC desde tu **iPad o celular** (o abre `http://localhost:8080` directamente en un **segundo monitor**).

@@ -7,8 +7,9 @@ dist/
 build/
 *.spec
 
-# Configuracion local con rutas personales
+# Configuracion local con rutas personales y logs de bandeja
 bridge/config.local.json
+bridge/tray.log
 
 # Mapas visuales locales (no subir assets de Blizzard a repos publicos)
 webapp/maps/*.webp

@@ -930,17 +930,51 @@ def find_available_port(preferred_port: int, max_tries: int = 25) -> int:
     return preferred_port
 
 
-async def main():
-    cfg = load_config()
-    parser = argparse.ArgumentParser(description="Puente local de AzerothCompass")
-    parser.add_argument("legacy_path", nargs="?", default=None, help="Ruta opcional a AzerothCompass.lua")
-    parser.add_argument("--path", "-p", dest="sv_path", default=None, help="Ruta a AzerothCompass.lua")
-    parser.add_argument("--port", type=int, default=None, help="Puerto HTTP/WS (fallback automatico si esta ocupado)")
-    parser.add_argument("--no-pixel", action="store_true", help="Desactivar lector en tiempo real Pixel Bridge")
-    parser.add_argument("--open-qr", action="store_true", help="Abrir automaticamente la pagina del codigo QR en el navegador")
-    args = parser.parse_args()
+def get_runtime_snapshot() -> dict:
+    """Resumen liviano del estado actual para la app de bandeja del sistema."""
+    return {
+        "zone": LATEST_STATE.get("zone") or "",
+        "subZone": LATEST_STATE.get("subZone") or "",
+        "source": LATEST_STATE.get("source") or "demo",
+        "demo": bool(LATEST_STATE.get("demo", True)),
+        "inInstance": bool(LATEST_STATE.get("inInstance", False)),
+        "inCombat": bool(LATEST_STATE.get("inCombat", False)),
+        "clients": len(CLIENTS),
+        "quests": len(LATEST_STATE.get("quests") or []),
+        "pixelLocked": bool(PIXEL_READER and PIXEL_READER.locked),
+    }
 
-    raw_path = args.sv_path or args.legacy_path or cfg.get("saved_vars_path") or ""
+
+async def watch_savedvars_stoppable(filepath: Path | None, poll_sec: float, stop_event: threading.Event | None):
+    if stop_event is None:
+        await watch_savedvars(filepath, poll_sec)
+        return
+    watcher = asyncio.create_task(watch_savedvars(filepath, poll_sec))
+    try:
+        while not stop_event.is_set():
+            if watcher.done():
+                break
+            await asyncio.sleep(0.25)
+    finally:
+        if not watcher.done():
+            watcher.cancel()
+            try:
+                await watcher
+            except asyncio.CancelledError:
+                pass
+
+
+async def run_bridge_server(
+    sv_path: str | None = None,
+    port_override: int | None = None,
+    no_pixel: bool = False,
+    open_qr: bool = False,
+    stop_event: threading.Event | None = None,
+    on_ready=None,
+    quiet_banner: bool = False,
+):
+    cfg = load_config()
+    raw_path = sv_path or cfg.get("saved_vars_path") or ""
     savedvars_path = None
     if raw_path.strip():
         candidate = Path(raw_path.strip())
@@ -950,12 +984,13 @@ async def main():
             print("[INFO] Ruta guardada no existe en este PC; autodetectando instalacion local de WoW: Forever...")
     if savedvars_path is None:
         savedvars_path = autodetect_savedvars()
+
     poll_sec = max(0.2, float(cfg.get("poll_interval_ms", 500)) / 1000.0)
-    pixel_enabled = bool(cfg.get("pixel_bridge_enabled", True)) and (not args.no_pixel)
+    pixel_enabled = bool(cfg.get("pixel_bridge_enabled", True)) and (not no_pixel)
     pixel_hz = float(cfg.get("pixel_hz", 5))
 
     sv_port = read_preferred_port(savedvars_path)
-    requested_port = args.port or sv_port or int(cfg.get("port", 8080))
+    requested_port = port_override or sv_port or int(cfg.get("port", 8080))
     active_port = find_available_port(requested_port)
     if active_port != requested_port:
         print(f"[INFO] El puerto {requested_port} esta ocupado en este PC; usando automaticamente el puerto libre {active_port}.")
@@ -963,6 +998,8 @@ async def main():
     MAPS_DIR.mkdir(parents=True, exist_ok=True)
     ip = get_local_ip()
     url = f"http://{ip}:{active_port}"
+    qr_url = f"http://localhost:{active_port}/qr"
+    local_url = f"http://localhost:{active_port}"
 
     app = web.Application()
     app.router.add_get("/", index_handler)
@@ -981,10 +1018,25 @@ async def main():
     site = web.TCPSite(runner, "0.0.0.0", active_port)
     await site.start()
 
-    print_banner(url, active_port, savedvars_path, pixel_enabled and PIXEL_READER is not None and PIXEL_READER.available)
+    if not quiet_banner:
+        print_banner(url, active_port, savedvars_path, pixel_enabled and PIXEL_READER is not None and PIXEL_READER.available)
+    else:
+        print(f"[TRAY] AzerothCompass activo en {url} (QR: {qr_url})")
 
-    if args.open_qr:
-        qr_url = f"http://localhost:{active_port}/qr"
+    if on_ready is not None:
+        try:
+            on_ready({
+                "port": active_port,
+                "ip": ip,
+                "url": url,
+                "local_url": local_url,
+                "qr_url": qr_url,
+                "savedvars_path": savedvars_path,
+            })
+        except Exception:
+            pass
+
+    if open_qr:
         print(f"[INFO] Abriendo codigo QR en tu navegador: {qr_url}")
         try:
             webbrowser.open(qr_url)
@@ -994,10 +1046,32 @@ async def main():
     loop = asyncio.get_running_loop()
     stop_pixel = start_pixel_bridge_thread(loop, pixel_hz) if pixel_enabled else threading.Event()
     try:
-        await watch_savedvars(savedvars_path, poll_sec)
+        await watch_savedvars_stoppable(savedvars_path, poll_sec, stop_event)
     finally:
         stop_pixel.set()
+        for ws in list(CLIENTS):
+            try:
+                await ws.close()
+            except Exception:
+                pass
         await runner.cleanup()
+
+
+async def main():
+    parser = argparse.ArgumentParser(description="Puente local de AzerothCompass")
+    parser.add_argument("legacy_path", nargs="?", default=None, help="Ruta opcional a AzerothCompass.lua")
+    parser.add_argument("--path", "-p", dest="sv_path", default=None, help="Ruta a AzerothCompass.lua")
+    parser.add_argument("--port", type=int, default=None, help="Puerto HTTP/WS (fallback automatico si esta ocupado)")
+    parser.add_argument("--no-pixel", action="store_true", help="Desactivar lector en tiempo real Pixel Bridge")
+    parser.add_argument("--open-qr", action="store_true", help="Abrir automaticamente la pagina del codigo QR en el navegador")
+    args = parser.parse_args()
+
+    await run_bridge_server(
+        sv_path=args.sv_path or args.legacy_path,
+        port_override=args.port,
+        no_pixel=args.no_pixel,
+        open_qr=args.open_qr,
+    )
 
 
 if __name__ == "__main__":
