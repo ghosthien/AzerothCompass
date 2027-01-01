@@ -303,6 +303,42 @@ local function FindQuestPinFromQuestie(qid, isComplete)
         return nil, nil, nil
     end
 
+    local function pickFromItem(itemId, depth)
+        if not itemId or not qDB.GetItem or (depth or 0) > 1 then return nil, nil, nil end
+        local okI, item = pcall(qDB.GetItem, qDB, itemId)
+        if not okI or type(item) ~= "table" then return nil, nil, nil end
+        if type(item.Sources) == "table" then
+            for _, src in ipairs(item.Sources) do
+                if type(src) == "table" and src.Id then
+                    if src.Type == "monster" then
+                        local m, x, y = pickFromNpcList({ src.Id })
+                        if m then return m, x, y end
+                    elseif src.Type == "object" then
+                        local m, x, y = pickFromObjList({ src.Id })
+                        if m then return m, x, y end
+                    end
+                end
+            end
+        end
+        if type(item.npcDrops) == "table" then
+            local m, x, y = pickFromNpcList(item.npcDrops)
+            if m then return m, x, y end
+        end
+        if type(item.objectDrops) == "table" then
+            local m, x, y = pickFromObjList(item.objectDrops)
+            if m then return m, x, y end
+        end
+        if (depth or 0) == 0 and type(item.itemDrops) == "table" then
+            for _, subId in ipairs(item.itemDrops) do
+                if subId ~= itemId then
+                    local m, x, y = pickFromItem(subId, 1)
+                    if m then return m, x, y end
+                end
+            end
+        end
+        return nil, nil, nil
+    end
+
     if isComplete and type(qObj.Finisher) == "table" then
         local m, x, y = pickFromNpcList(qObj.Finisher.NPC)
         if m then return m, x, y end
@@ -317,12 +353,48 @@ local function FindQuestPinFromQuestie(qid, isComplete)
         end
         if type(qObj.ObjectiveData) == "table" then
             for _, od in ipairs(qObj.ObjectiveData) do
-                if type(od) == "table" and od.Id then
-                    if od.Type == "monster" then
+                if type(od) == "table" then
+                    if od.Type == "monster" and od.Id then
                         local m, x, y = pickFromNpcList({ od.Id })
                         if m then return m, x, y end
-                    elseif od.Type == "object" then
+                    elseif od.Type == "killcredit" then
+                        if type(od.IdList) == "table" then
+                            local m, x, y = pickFromNpcList(od.IdList)
+                            if m then return m, x, y end
+                        end
+                        if od.RootId then
+                            local m, x, y = pickFromNpcList({ od.RootId })
+                            if m then return m, x, y end
+                        end
+                    elseif od.Type == "object" and od.Id then
                         local m, x, y = pickFromObjList({ od.Id })
+                        if m then return m, x, y end
+                    elseif od.Type == "item" and od.Id then
+                        local m, x, y = pickFromItem(od.Id, 0)
+                        if m then return m, x, y end
+                    elseif od.Type == "event" and type(od.Coordinates) == "table" then
+                        local m, x, y = pickFromSpawns(od.Coordinates)
+                        if m then return m, x, y end
+                    elseif od.Type == "spell" and od.ItemSourceId then
+                        local m, x, y = pickFromItem(od.ItemSourceId, 0)
+                        if m then return m, x, y end
+                    end
+                end
+            end
+        end
+        if type(qObj.SpecialObjectives) == "table" then
+            for _, so in pairs(qObj.SpecialObjectives) do
+                if type(so) == "table" then
+                    if type(so.spawnList) == "table" then
+                        for _, spEntry in pairs(so.spawnList) do
+                            if type(spEntry) == "table" and type(spEntry.Spawns) == "table" then
+                                local m, x, y = pickFromSpawns(spEntry.Spawns)
+                                if m then return m, x, y end
+                            end
+                        end
+                    end
+                    if so.Type == "item" and so.Id then
+                        local m, x, y = pickFromItem(so.Id, 0)
                         if m then return m, x, y end
                     end
                 end
@@ -372,79 +444,146 @@ local function ComputeConvexHull(pts)
     return lower
 end
 
--- Recolecta TODAS las zonas reales de spawn de una mision desde Questie (100 % solo lectura)
--- Retorna hasta 10 zonas: poligonos irregulares ({poly = {{x,y},...}}) o focos compactos ({x, y, r})
-local function CollectQuestAreasFromQuestie(qid, targetMapId)
-    if not qid or not targetMapId then return nil end
+-- Recolecta TODAS las zonas reales de spawn + tipo exacto de accion desde Questie (cubre las 6,152 misiones de Forever)
+-- Retorna: areas (hasta 10 poligonos/focos con su accion 'k'), exactKind ('kill'|'slay_loot'|'loot'|'interact'|nil)
+local function CollectQuestIntelFromQuestie(qid, targetMapId)
+    if not qid then return nil, nil end
     local loader = _G and _G.QuestieLoader
-    if type(loader) ~= "table" or type(loader._modules) ~= "table" then return nil end
+    if type(loader) ~= "table" or type(loader._modules) ~= "table" then return nil, nil end
 
     local pts = {}
     local seen = {}
-    local function addPt(fx, fy)
+    local qHasKill, qHasSlayLoot, qHasLoot, qHasInteract = false, false, false, false
+
+    local function addPt(fx, fy, pKind)
         local sx, sy = SafeNum(fx), SafeNum(fy)
         if not sx or not sy then return end
         local nx = (sx > 1) and (sx / 100.0) or sx
         local ny = (sy > 1) and (sy / 100.0) or sy
         if nx <= 0 or nx >= 1 or ny <= 0 or ny >= 1 then return end
         local key = math.floor(nx * 200) * 1000 + math.floor(ny * 200)
-        if not seen[key] and #pts < 120 then
+        if not seen[key] and #pts < 140 then
             seen[key] = true
-            table.insert(pts, { x = nx, y = ny })
+            table.insert(pts, { x = nx, y = ny, k = pKind or "" })
         end
     end
 
-    -- 1) Spawns directos desde QuestieDB (cubre TODOS los campamentos/zonas de la mision)
+    -- 1) Leer TODOS los tipos de objetivos desde QuestieDB (monster, killcredit, object, item.Sources/npcDrops/objectDrops/itemDrops/vendors, event/triggerEnd, spell, SpecialObjectives)
     local qDB = loader._modules["QuestieDB"]
     local zDB = loader._modules["ZoneDB"]
     if type(qDB) == "table" and type(zDB) == "table" and qDB.GetQuest and zDB.GetUiMapIdByAreaId then
         local okQ, qObj = pcall(qDB.GetQuest, qid)
         if okQ and type(qObj) == "table" then
-            local function collectSpawns(spawns)
-                if type(spawns) ~= "table" then return end
+            local function collectSpawns(spawns, pKind)
+                if not targetMapId or type(spawns) ~= "table" then return end
                 for areaId, coordsList in pairs(spawns) do
                     if type(areaId) == "number" and type(coordsList) == "table" then
                         local okM, um = pcall(zDB.GetUiMapIdByAreaId, zDB, areaId)
                         local sm = okM and SafeNum(um) or nil
                         if sm and math.floor(sm) == targetMapId then
                             for _, pt in ipairs(coordsList) do
-                                if type(pt) == "table" then addPt(pt[1], pt[2]) end
+                                if type(pt) == "table" then addPt(pt[1], pt[2], pKind) end
                             end
                         end
                     end
                 end
             end
-            local function collectFromNpcs(idList)
+            local function collectFromNpcs(idList, pKind)
                 if type(idList) ~= "table" or not qDB.GetNPC then return end
                 for _, nid in ipairs(idList) do
                     local okN, npc = pcall(qDB.GetNPC, qDB, nid)
-                    if okN and type(npc) == "table" and npc.spawns then collectSpawns(npc.spawns) end
+                    if okN and type(npc) == "table" and npc.spawns then collectSpawns(npc.spawns, pKind) end
                 end
             end
-            local function collectFromObjs(idList)
+            local function collectFromObjs(idList, pKind)
                 if type(idList) ~= "table" or not qDB.GetObject then return end
                 for _, oid in ipairs(idList) do
                     local okO, obj = pcall(qDB.GetObject, qDB, oid)
-                    if okO and type(obj) == "table" and obj.spawns then collectSpawns(obj.spawns) end
+                    if okO and type(obj) == "table" and obj.spawns then collectSpawns(obj.spawns, pKind) end
                 end
+            end
+            local function collectFromItem(itemId, depth)
+                if not itemId or not qDB.GetItem or (depth or 0) > 1 then return end
+                local okI, item = pcall(qDB.GetItem, qDB, itemId)
+                if not okI or type(item) ~= "table" then return end
+                local foundMob, foundObj, foundVend = false, false, false
+                if type(item.Sources) == "table" then
+                    for _, src in ipairs(item.Sources) do
+                        if type(src) == "table" and src.Id then
+                            if src.Vendor then
+                                foundVend = true
+                                collectFromNpcs({ src.Id }, "interact")
+                            elseif src.Type == "monster" then
+                                foundMob = true
+                                collectFromNpcs({ src.Id }, "slay_loot")
+                            elseif src.Type == "object" then
+                                foundObj = true
+                                collectFromObjs({ src.Id }, "loot")
+                            end
+                        end
+                    end
+                end
+                if not foundMob and type(item.npcDrops) == "table" and #item.npcDrops > 0 then
+                    foundMob = true
+                    collectFromNpcs(item.npcDrops, "slay_loot")
+                end
+                if not foundObj and type(item.objectDrops) == "table" and #item.objectDrops > 0 then
+                    foundObj = true
+                    collectFromObjs(item.objectDrops, "loot")
+                end
+                if (depth or 0) == 0 and type(item.itemDrops) == "table" then
+                    for _, subId in ipairs(item.itemDrops) do
+                        if subId ~= itemId then collectFromItem(subId, 1) end
+                    end
+                end
+                if foundMob then qHasSlayLoot = true
+                elseif foundObj then qHasLoot = true
+                elseif foundVend then qHasInteract = true end
             end
 
             if type(qObj.triggerEnd) == "table" and type(qObj.triggerEnd[2]) == "table" then
-                collectSpawns(qObj.triggerEnd[2])
+                qHasInteract = true
+                collectSpawns(qObj.triggerEnd[2], "interact")
             end
             if type(qObj.ObjectiveData) == "table" then
                 for _, od in ipairs(qObj.ObjectiveData) do
-                    if type(od) == "table" and od.Id then
-                        if od.Type == "monster" then
-                            collectFromNpcs({ od.Id })
-                        elseif od.Type == "object" then
-                            collectFromObjs({ od.Id })
-                        elseif od.Type == "item" and qDB.GetItem then
-                            local okI, item = pcall(qDB.GetItem, qDB, od.Id)
-                            if okI and type(item) == "table" then
-                                collectFromNpcs(item.npcDrops)
-                                collectFromObjs(item.objectDrops)
+                    if type(od) == "table" then
+                        if od.Type == "monster" and od.Id then
+                            qHasKill = true
+                            collectFromNpcs({ od.Id }, "kill")
+                        elseif od.Type == "killcredit" then
+                            qHasKill = true
+                            if type(od.IdList) == "table" then collectFromNpcs(od.IdList, "kill") end
+                            if od.RootId then collectFromNpcs({ od.RootId }, "kill") end
+                        elseif od.Type == "object" and od.Id then
+                            qHasInteract = true
+                            collectFromObjs({ od.Id }, "interact")
+                        elseif od.Type == "item" and od.Id then
+                            collectFromItem(od.Id, 0)
+                        elseif od.Type == "event" and type(od.Coordinates) == "table" then
+                            qHasInteract = true
+                            collectSpawns(od.Coordinates, "interact")
+                        elseif od.Type == "spell" then
+                            qHasInteract = true
+                            if od.ItemSourceId then collectFromItem(od.ItemSourceId, 0) end
+                        elseif od.Type == "reputation" then
+                            qHasInteract = true
+                        end
+                    end
+                end
+            end
+            if type(qObj.SpecialObjectives) == "table" then
+                for _, so in pairs(qObj.SpecialObjectives) do
+                    if type(so) == "table" then
+                        if type(so.spawnList) == "table" then
+                            for _, spEntry in pairs(so.spawnList) do
+                                if type(spEntry) == "table" and type(spEntry.Spawns) == "table" then
+                                    collectSpawns(spEntry.Spawns, "interact")
+                                end
                             end
+                        end
+                        if so.Type == "item" and so.Id then
+                            collectFromItem(so.Id, 0)
                         end
                     end
                 end
@@ -454,7 +593,7 @@ local function CollectQuestAreasFromQuestie(qid, targetMapId)
 
     -- 2) Complementar con pines dibujados en QuestieMap.questIdFrames
     local qMap = loader._modules["QuestieMap"]
-    if type(qMap) == "table" and type(qMap.questIdFrames) == "table" then
+    if targetMapId and type(qMap) == "table" and type(qMap.questIdFrames) == "table" then
         local frames = qMap.questIdFrames[qid]
         if type(frames) == "table" then
             for _, frameName in pairs(frames) do
@@ -464,7 +603,11 @@ local function CollectQuestAreasFromQuestie(qid, targetMapId)
                     if d.Type ~= "complete" and d.Type ~= "available" then
                         local uiMap = SafeNum(d.UiMapID) or SafeNum(f.AreaID)
                         if uiMap and math.floor(uiMap) == targetMapId then
-                            addPt(f.x or d.x, f.y or d.y)
+                            local fk = ""
+                            if d.Type == "monster" then fk = "kill"
+                            elseif d.Type == "object" or d.Type == "event" then fk = "interact"
+                            elseif d.Type == "item" then fk = qHasSlayLoot and "slay_loot" or "loot" end
+                            addPt(f.x or d.x, f.y or d.y, fk)
                         end
                     end
                 end
@@ -472,9 +615,15 @@ local function CollectQuestAreasFromQuestie(qid, targetMapId)
         end
     end
 
-    if #pts == 0 then return nil end
+    local exactKind = nil
+    if qHasSlayLoot or (qHasKill and qHasLoot) then exactKind = "slay_loot"
+    elseif qHasKill then exactKind = "kill"
+    elseif qHasLoot then exactKind = "loot"
+    elseif qHasInteract then exactKind = "interact" end
 
-    -- Agrupar puntos cercanos (<= 0.085) en hasta 10 zonas independientes (ej. 2 o 3 zonas de raptors)
+    if #pts == 0 then return nil, exactKind end
+
+    -- Agrupar puntos cercanos (<= 0.085) en hasta 10 zonas independientes con su accion predominante
     local clusters = {}
     for _, p in ipairs(pts) do
         local placed = false
@@ -488,6 +637,7 @@ local function CollectQuestAreasFromQuestie(qid, targetMapId)
                     cl.sy = cl.sy + p.y
                     cl.cx = cl.sx / #cl.pts
                     cl.cy = cl.sy / #cl.pts
+                    if p.k ~= "" then cl.kinds[p.k] = (cl.kinds[p.k] or 0) + 1 end
                     placed = true
                     break
                 end
@@ -495,12 +645,24 @@ local function CollectQuestAreasFromQuestie(qid, targetMapId)
             if placed then break end
         end
         if not placed and #clusters < 10 then
-            table.insert(clusters, { cx = p.x, cy = p.y, sx = p.x, sy = p.y, pts = { p } })
+            local ks = {}
+            if p.k ~= "" then ks[p.k] = 1 end
+            table.insert(clusters, { cx = p.x, cy = p.y, sx = p.x, sy = p.y, pts = { p }, kinds = ks })
         end
+    end
+
+    local function pickClusterKind(kinds)
+        if kinds.slay_loot then return "slay_loot" end
+        if kinds.kill and kinds.loot then return "slay_loot" end
+        if kinds.kill then return "kill" end
+        if kinds.loot then return "loot" end
+        if kinds.interact then return "interact" end
+        return exactKind or ""
     end
 
     local out = {}
     for _, cl in ipairs(clusters) do
+        local ck = pickClusterKind(cl.kinds)
         if #cl.pts >= 3 then
             local hull = ComputeConvexHull(cl.pts)
             if #hull >= 3 then
@@ -516,9 +678,9 @@ local function CollectQuestAreasFromQuestie(qid, targetMapId)
                     py = math.max(0.005, math.min(0.995, py))
                     table.insert(poly, { x = px, y = py })
                 end
-                table.insert(out, { poly = poly })
+                table.insert(out, { poly = poly, k = ck })
             else
-                table.insert(out, { x = cl.cx, y = cl.cy, r = 0.018 })
+                table.insert(out, { x = cl.cx, y = cl.cy, r = 0.018, k = ck })
             end
         else
             local maxD = 0.016
@@ -527,10 +689,10 @@ local function CollectQuestAreasFromQuestie(qid, targetMapId)
                 if d + 0.011 > maxD then maxD = d + 0.011 end
             end
             if maxD > 0.032 then maxD = 0.032 end
-            table.insert(out, { x = cl.cx, y = cl.cy, r = maxD })
+            table.insert(out, { x = cl.cx, y = cl.cy, r = maxD, k = ck })
         end
     end
-    return out
+    return out, exactKind
 end
 
 local function GetQuestLiveXP(qid)
@@ -728,10 +890,12 @@ local function CollectQuests(currentMapID, inInstance)
                     local qXp = GetQuestLiveXP(qid)
                     local qTag = GetQuestTagKey(qid)
                     local qAreas = nil
-                    if not inInstance and not isComplete and targetMapId then
-                        local okA, resA = pcall(CollectQuestAreasFromQuestie, qid, targetMapId)
-                        if okA and type(resA) == "table" and #resA > 0 then
-                            qAreas = resA
+                    local qKind = nil
+                    if not inInstance and not isComplete then
+                        local okA, resA, resKind = pcall(CollectQuestIntelFromQuestie, qid, targetMapId)
+                        if okA then
+                            if type(resA) == "table" and #resA > 0 then qAreas = resA end
+                            if type(resKind) == "string" and resKind ~= "" then qKind = resKind end
                         end
                     end
 
@@ -741,6 +905,7 @@ local function CollectQuests(currentMapID, inInstance)
                         level = level,
                         xp = qXp,
                         tag = qTag,
+                        kind = qKind or "",
                         difficulty = GetQuestDifficultyTier(level),
                         category = currentHeader,
                         complete = isComplete,
@@ -1064,20 +1229,21 @@ local function BuildPayload(event)
                     for _, v in ipairs(a.poly) do
                         table.insert(vParts, string.format('[%s,%s]', FormatNum(v.x), FormatNum(v.y)))
                     end
-                    table.insert(areaParts, '{"poly":[' .. table.concat(vParts, ",") .. ']}')
+                    table.insert(areaParts, string.format('{"poly":[%s],"k":%s}', table.concat(vParts, ","), JsonEscape(a.k or "")))
                 elseif type(a) == "table" and a.x and a.y and a.r then
-                    table.insert(areaParts, string.format('[%s,%s,%s]', FormatNum(a.x), FormatNum(a.y), FormatNum(a.r)))
+                    table.insert(areaParts, string.format('{"c":[%s,%s,%s],"k":%s}', FormatNum(a.x), FormatNum(a.y), FormatNum(a.r), JsonEscape(a.k or "")))
                 end
             end
         end
         table.insert(sigParts, string.format("%d:%d:%d:%s", q.id, q.complete and 1 or 0, doneCount, #q.objectives))
         table.insert(qParts, string.format(
-            '{"id":%d,"title":%s,"level":%d,"xp":%d,"tag":%s,"difficulty":%s,"category":%s,"complete":%s,"x":%s,"y":%s,"targetMapId":%s,"targetZone":%s,"targetX":%s,"targetY":%s,"areas":[%s],"objectives":[%s]}',
+            '{"id":%d,"title":%s,"level":%d,"xp":%d,"tag":%s,"kind":%s,"difficulty":%s,"category":%s,"complete":%s,"x":%s,"y":%s,"targetMapId":%s,"targetZone":%s,"targetX":%s,"targetY":%s,"areas":[%s],"objectives":[%s]}',
             q.id,
             JsonEscape(q.title),
             q.level,
             q.xp or 0,
             JsonEscape(q.tag or ""),
+            JsonEscape(q.kind or ""),
             JsonEscape(q.difficulty or ""),
             JsonEscape(q.category or ""),
             q.complete and "true" or "false",

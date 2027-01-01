@@ -776,6 +776,14 @@
       border: 1px solid rgba(192, 132, 252, 0.42);
       white-space: nowrap;
     }
+    .quest-subzone-pin {
+      width: 22px; height: 22px; border-radius: 50%;
+      background: rgba(14, 48, 76, 0.92);
+      color: #7dd3fc;
+      border: 1.5px solid #7dd3fc;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.72);
+      display: grid; place-items: center;
+    }
     .quest-item.selected {
       border-color: rgba(56, 189, 248, 0.72) !important;
       background: rgba(56, 189, 248, 0.11) !important;
@@ -3167,43 +3175,40 @@
         interactive: false
       };
 
+      const addSecondaryZoneMarker = (cx, cy, zoneKind, zoneNum) => {
+        if (spec.shapes.length <= 1) return;
+        if (spec.mainPin && Math.hypot((cx - spec.mainPin.x) * 1.5, cy - spec.mainPin.y) <= 0.03) return;
+        const zk = zoneKind || spec.kind || "default";
+        const subIcon = L.divIcon({
+          className: "",
+          iconSize: [22, 22],
+          iconAnchor: [11, 11],
+          html: `<div class="quest-subzone-pin">${makeQuestPinGlyph(zk)}</div>`
+        });
+        const tip = `${isUiEn() ? "Zone" : "Zona"} ${zoneNum} · ${getQuestKindLabel(zk)}`;
+        const mk = L.marker(wowToLatLng(cx, cy), { icon: subIcon, zIndexOffset: 310 })
+          .bindTooltip(tip, { direction: "top", offset: [0, -10] })
+          .addTo(questAreasLayer);
+        drawn.push(mk);
+      };
+
       spec.shapes.forEach((ar, idx) => {
         if (ar && typeof ar === "object" && Array.isArray(ar.poly) && ar.poly.length >= 3) {
           const latlngs = ar.poly.map((pt) => wowToLatLng(Number(pt[0]), Number(pt[1])));
           const poly = L.polygon(latlngs, { ...zoneStyle, smoothFactor: 1.2 }).addTo(questAreasLayer);
           drawn.push(poly);
-          // Si hay multiples zonas (ej. 2 o 3 zonas de raptors), marcar suavemente cada zona adicional
-          if (spec.shapes.length > 1) {
-            const cx = ar.poly.reduce((s, p) => s + Number(p[0]), 0) / ar.poly.length;
-            const cy = ar.poly.reduce((s, p) => s + Number(p[1]), 0) / ar.poly.length;
-            if (!spec.mainPin || Math.hypot((cx - spec.mainPin.x) * 1.5, cy - spec.mainPin.y) > 0.03) {
-              const dot = L.circleMarker(wowToLatLng(cx, cy), {
-                radius: 5,
-                color: "#e0f2fe",
-                weight: 1.5,
-                fillColor: "#38bdf8",
-                fillOpacity: 0.9,
-                interactive: false
-              }).addTo(questAreasLayer);
-              drawn.push(dot);
-            }
-          }
-        } else if (Array.isArray(ar) && ar.length >= 3) {
-          const ax = Number(ar[0]), ay = Number(ar[1]), rad = Number(ar[2]);
-          if (!Number.isFinite(ax) || !Number.isFinite(ay) || !Number.isFinite(rad)) return;
-          const radiusUnits = Math.max(1.7, Math.min(6.4, rad * 105));
-          const blob = L.circle(wowToLatLng(ax, ay), { ...zoneStyle, radius: radiusUnits }).addTo(questAreasLayer);
-          drawn.push(blob);
-          if (spec.shapes.length > 1 && spec.mainPin && Math.hypot((ax - spec.mainPin.x) * 1.5, ay - spec.mainPin.y) > 0.03) {
-            const dot = L.circleMarker(wowToLatLng(ax, ay), {
-              radius: 5,
-              color: "#e0f2fe",
-              weight: 1.5,
-              fillColor: "#38bdf8",
-              fillOpacity: 0.9,
-              interactive: false
-            }).addTo(questAreasLayer);
-            drawn.push(dot);
+          const cx = ar.poly.reduce((s, p) => s + Number(p[0]), 0) / ar.poly.length;
+          const cy = ar.poly.reduce((s, p) => s + Number(p[1]), 0) / ar.poly.length;
+          addSecondaryZoneMarker(cx, cy, ar.k, idx + 1);
+        } else {
+          const cArr = (ar && typeof ar === "object" && Array.isArray(ar.c)) ? ar.c : (Array.isArray(ar) ? ar : null);
+          if (cArr && cArr.length >= 3) {
+            const ax = Number(cArr[0]), ay = Number(cArr[1]), rad = Number(cArr[2]);
+            if (!Number.isFinite(ax) || !Number.isFinite(ay) || !Number.isFinite(rad)) return;
+            const radiusUnits = Math.max(1.7, Math.min(6.4, rad * 105));
+            const blob = L.circle(wowToLatLng(ax, ay), { ...zoneStyle, radius: radiusUnits }).addTo(questAreasLayer);
+            drawn.push(blob);
+            addSecondaryZoneMarker(ax, ay, ar && ar.k, idx + 1);
           }
         }
       });
@@ -3216,8 +3221,11 @@
     });
 
     // Clasifica el tipo de objetivo de una mision (kill, loot, slay_loot, interact, default)
+    // Prioriza el tipo exacto obtenido de QuestieDB (cubre las 6,152 misiones de WoW: Forever sin adivinar)
     function classifyQuestObjective(q) {
       if (q.complete) return "complete";
+      const validKinds = ["kill", "slay_loot", "loot", "interact"];
+      if (q.kind && validKinds.includes(q.kind)) return q.kind;
       const objs = Array.isArray(q.objectives) ? q.objectives : [];
       if (!objs.length) return "default";
       const activeObjs = objs.filter(o => !o.finished);
@@ -3467,7 +3475,7 @@
               const areaList = (Array.isArray(q.areas) && q.areas.length > 0 && Number(q.targetMapId) === Number(displayMapId))
                 ? q.areas
                 : [[pinCoords.x, pinCoords.y, getQuestFallbackRadius(q, qKind)]];
-              questAreaDataById.set(q.id, { shapes: areaList, mainPin: pinCoords });
+              questAreaDataById.set(q.id, { shapes: areaList, mainPin: pinCoords, kind: qKind });
             }
 
             const objHtml = (q.objectives || [])
