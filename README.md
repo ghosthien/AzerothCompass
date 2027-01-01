@@ -27,7 +27,9 @@ For security reasons, World of Warcraft addons run in a sandbox and **cannot ope
   - **macOS / Linux:** `python3` installed (`brew install python` or `sudo apt install python3 python3-venv`).
 - *(For iPad / phone)* Your PC and mobile device must be on the **same Wi-Fi network**.
 
-### Quick Start (3 Steps)
+### Getting Started (3 Steps)
+
+The easiest way to get started is to install the addon from CurseForge and run the lightweight open-source **AzerothCompass Companion Bridge** (System Tray app) from [GitHub Releases](https://github.com/ghosthien/AzerothCompass/releases/latest).
 
 #### 1. Install the Addon in WoW: Forever
 - **Recommended (CurseForge):** Search for **AzerothCompass** in CurseForge and install it.
@@ -101,7 +103,9 @@ Por seguridad de Blizzard, los addons en Lua dentro de World of Warcraft **no pu
   - **macOS / Linux:** `python3` instalado (`brew install python` o `sudo apt install python3 python3-venv`).
 - *(Para tablet/celular)* El PC y tu iPad/teléfono deben estar en el **mismo Wi-Fi**.
 
-### Inicio rápido (3 pasos)
+### Primeros pasos (3 pasos)
+
+La forma más sencilla de empezar es instalar el addon desde CurseForge y ejecutar el puente abierto **AzerothCompass Companion Bridge** (app en Bandeja del Sistema) desde [GitHub Releases](https://github.com/ghosthien/AzerothCompass/releases/latest).
 
 #### 1. Instalar el addon en WoW: Forever
 - **Recomendado (CurseForge):** busca **AzerothCompass** en CurseForge e instálalo.
