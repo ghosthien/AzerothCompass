@@ -944,10 +944,12 @@ local function BuildPayload(event)
 
     local okPName, pNameRaw = pcall(UnitName, "player")
     local okPClass, _, playerClassRaw = pcall(UnitClass, "player")
+    local okPFac, playerFacRaw = pcall(UnitFactionGroup, "player")
     local okPLevel, pLevelRaw = pcall(UnitLevel, "player")
     local playerName = (okPName and SafeStr(pNameRaw)) or "Jugador"
     if playerName == "" then playerName = "Jugador" end
     local playerClass = (okPClass and SafeStr(playerClassRaw)) or ""
+    local playerFaction = (okPFac and SafeStr(playerFacRaw)) or ""
     local playerLevel = (okPLevel and SafeNum(pLevelRaw)) or 0
 
     local corpseJson = corpse and string.format(
@@ -956,9 +958,10 @@ local function BuildPayload(event)
     ) or "null"
 
     local json = string.format(
-        '{"player":%s,"class":%s,"level":%d,"mapId":%s,"zone":%s,"subZone":%s,"inInstance":%s,"instanceType":%s,"x":%s,"y":%s,"facing":%s,"timestamp":%d,"corpse":%s,"bags":%s,"quests":[%s],"party":[%s]}',
+        '{"player":%s,"class":%s,"faction":%s,"level":%d,"mapId":%s,"zone":%s,"subZone":%s,"inInstance":%s,"instanceType":%s,"x":%s,"y":%s,"facing":%s,"timestamp":%d,"corpse":%s,"bags":%s,"quests":[%s],"party":[%s]}',
         JsonEscape(playerName),
         JsonEscape(playerClass),
+        JsonEscape(playerFaction),
         math.floor(playerLevel),
         FormatInt(mapID),
         JsonEscape(zoneName),

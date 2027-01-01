@@ -113,6 +113,7 @@ LATEST_STATE = {
     "source": "demo",
     "player": "Explorador",
     "class": "WARRIOR",
+    "faction": "Horde",
     "level": 12,
     "mapId": 1411,
     "zone": "Durotar",

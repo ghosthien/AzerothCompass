@@ -496,6 +496,11 @@
       background: #9c6a12; color: #fff6c9; border-color: #ffe07a;
       box-shadow: 0 0 11px rgba(255, 214, 102, 0.65);
     }
+    .service-pin.innkeeper {
+      width: 24px; height: 24px;
+      background: #1a4b75; color: #e0f6ff; border-color: #7dd3fc;
+      box-shadow: 0 0 11px rgba(56, 189, 248, 0.72);
+    }
 
     .quest-panel {
       position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 64px);
@@ -994,6 +999,7 @@
     <label class="layer-row"><span id="lblCustomPins">Pines propios</span><input type="checkbox" id="chkCustomPins" checked /></label>
     <label class="layer-row"><span id="lblTransport">Transporte y vuelos</span><input type="checkbox" id="chkTransport" checked /></label>
     <label class="layer-row"><span id="lblRepair">Reparar / Vender (yunque)</span><input type="checkbox" id="chkRepair" checked /></label>
+    <label class="layer-row"><span id="lblInnkeeper">Posaderos (Piedra de hogar)</span><input type="checkbox" id="chkInnkeeper" checked /></label>
     <label class="layer-row"><span id="lblMailAuction">Correo y Subastas</span><input type="checkbox" id="chkMailAuction" checked /></label>
     <label class="layer-row"><span id="lblClassTrainers">Instructores de clase</span><input type="checkbox" id="chkClassTrainers" checked /></label>
     <label class="layer-row"><span id="lblProfTrainers">Instructores de profesión</span><input type="checkbox" id="chkProfTrainers" checked /></label>
@@ -1154,6 +1160,7 @@
     const gpsLayer = L.layerGroup().addTo(map);
     const transportLayer = L.layerGroup().addTo(map);
     const repairLayer = L.layerGroup().addTo(map);
+    const innkeeperLayer = L.layerGroup().addTo(map);
     const mailAuctionLayer = L.layerGroup().addTo(map);
     const classTrainersLayer = L.layerGroup().addTo(map);
     const profTrainersLayer = L.layerGroup().addTo(map);
@@ -1172,6 +1179,7 @@
       customPins: true,
       transport: true,
       repair: true,
+      innkeeper: true,
       mailAuction: true,
       classTrainers: true,
       profTrainers: true,
@@ -1384,8 +1392,75 @@
       { mapId: 2548, x: 0.782, y: 0.528, kind: "repair", faction: "AH", name: "Clarofluvial (Neutral)", detail: "Herrería y armas / Reparar (Mika Darby / Fizzix Boomshot)" }
     ];
 
+    // Posaderos verificados para WoW: Forever (filtrados automaticamente por faccion del jugador + neutrales)
+    const INNKEEPER_NODES = [
+      // === Kalimdor ===
+      { mapId: 1411, x: 0.515, y: 0.416, kind: "innkeeper", faction: "H", name: "Posada de Cerrotajo", npc: "Innkeeper Grosk" },
+      { mapId: 1412, x: 0.459, y: 0.642, kind: "innkeeper", faction: "H", name: "Posada Pezuña de Sangre", npc: "Innkeeper Kauth" },
+      { mapId: 1413, x: 0.520, y: 0.299, kind: "innkeeper", faction: "H", name: "Posada de El Cruce", npc: "Innkeeper Boorand Plainswind" },
+      { mapId: 1413, x: 0.456, y: 0.590, kind: "innkeeper", faction: "H", name: "Posada Campamento Taurajo", npc: "Innkeeper Byula" },
+      { mapId: 1413, x: 0.620, y: 0.394, kind: "innkeeper", faction: "AH", name: "Posada de Trinquete", npc: "Innkeeper Wiley" },
+      { mapId: 1438, x: 0.556, y: 0.598, kind: "innkeeper", faction: "A", name: "Posada de Dolanaar", npc: "Innkeeper Keldamyr" },
+      { mapId: 1439, x: 0.370, y: 0.441, kind: "innkeeper", faction: "A", name: "Posada de Auberdine", npc: "Innkeeper Shaussiy" },
+      { mapId: 1440, x: 0.370, y: 0.492, kind: "innkeeper", faction: "A", name: "Posada de Astranaar", npc: "Innkeeper Kimlya" },
+      { mapId: 1440, x: 0.740, y: 0.607, kind: "innkeeper", faction: "H", name: "Posada Puesto del Hachazo", npc: "Innkeeper Kaylisk" },
+      { mapId: 1441, x: 0.461, y: 0.515, kind: "innkeeper", faction: "H", name: "Posada Poblado Viento Libre", npc: "Innkeeper Abeqwa" },
+      { mapId: 1442, x: 0.358, y: 0.057, kind: "innkeeper", faction: "A", name: "Posada Cima del Espolón", npc: "Innkeeper Faralia" },
+      { mapId: 1442, x: 0.475, y: 0.621, kind: "innkeeper", faction: "H", name: "Posada Refugio Roca del Sol", npc: "Innkeeper Jayka" },
+      { mapId: 1443, x: 0.241, y: 0.682, kind: "innkeeper", faction: "H", name: "Posada Poblado Cazasombras", npc: "Innkeeper Sikewa" },
+      { mapId: 1443, x: 0.663, y: 0.066, kind: "innkeeper", faction: "A", name: "Posada Punta de Nijel", npc: "Innkeeper Lyshaerya" },
+      { mapId: 1444, x: 0.310, y: 0.435, kind: "innkeeper", faction: "A", name: "Posada Bastión Plumaluna", npc: "Innkeeper Shyria" },
+      { mapId: 1444, x: 0.748, y: 0.452, kind: "innkeeper", faction: "H", name: "Posada Campamento Mojache", npc: "Innkeeper Greul" },
+      { mapId: 1445, x: 0.666, y: 0.452, kind: "innkeeper", faction: "A", name: "Posada Isla Theramore", npc: "Innkeeper Janene" },
+      { mapId: 1446, x: 0.525, y: 0.279, kind: "innkeeper", faction: "AH", name: "Posada de Gadgetzan", npc: "Innkeeper Fizzgrimble" },
+      { mapId: 1447, x: 0.126, y: 0.774, kind: "innkeeper", faction: "A", name: "Posada Punta Talrendis", npc: "Berdun Cliffbrew" },
+      { mapId: 1447, x: 0.218, y: 0.521, kind: "innkeeper", faction: "H", name: "Posada de Valormok", npc: "Kurll" },
+      { mapId: 1451, x: 0.519, y: 0.392, kind: "innkeeper", faction: "AH", name: "Posada Fuerte Cenarion", npc: "Calandrath" },
+      { mapId: 1452, x: 0.614, y: 0.388, kind: "innkeeper", faction: "AH", name: "Posada de Vista Eterna", npc: "Innkeeper Vizzie" },
+      // === Reinos del Este ===
+      { mapId: 1416, x: 0.121, y: 0.664, kind: "innkeeper", faction: "A", name: "Posada de Dalaran (Oeste)", npc: "Isirami Fairwind" },
+      { mapId: 1416, x: 0.182, y: 0.666, kind: "innkeeper", faction: "A", name: "Posada de Dalaran", npc: "Amisi Azuregaze" },
+      { mapId: 1417, x: 0.738, y: 0.325, kind: "innkeeper", faction: "H", name: "Posada de Sentencia", npc: "Innkeeper Adegwa" },
+      { mapId: 1418, x: 0.028, y: 0.459, kind: "innkeeper", faction: "H", name: "Posada de Kargath", npc: "Innkeeper Shul'kar" },
+      { mapId: 1420, x: 0.617, y: 0.520, kind: "innkeeper", faction: "H", name: "Posada de Rémol", npc: "Innkeeper Renee" },
+      { mapId: 1421, x: 0.432, y: 0.413, kind: "innkeeper", faction: "H", name: "Posada de El Sepulcro", npc: "Innkeeper Bates" },
+      { mapId: 1423, x: 0.718, y: 0.485, kind: "innkeeper", faction: "AH", name: "Posada Capilla de la Esperanza de la Luz", npc: "Jessica Chambers" },
+      { mapId: 1424, x: 0.628, y: 0.190, kind: "innkeeper", faction: "H", name: "Posada de Molino Tarren", npc: "Innkeeper Shay" },
+      { mapId: 1424, x: 0.512, y: 0.589, kind: "innkeeper", faction: "A", name: "Posada de Costasur", npc: "Innkeeper Anderson" },
+      { mapId: 1425, x: 0.142, y: 0.416, kind: "innkeeper", faction: "A", name: "Posada de Pico Nidal", npc: "Innkeeper Thulfram" },
+      { mapId: 1425, x: 0.781, y: 0.814, kind: "innkeeper", faction: "H", name: "Posada Poblado Sañadiente", npc: "Lard" },
+      { mapId: 1426, x: 0.474, y: 0.525, kind: "innkeeper", faction: "A", name: "Posada de Kharanos", npc: "Innkeeper Belm" },
+      { mapId: 1429, x: 0.438, y: 0.658, kind: "innkeeper", faction: "A", name: "Posada Orgullo de León (Villadorada)", npc: "Innkeeper Farley" },
+      { mapId: 1431, x: 0.739, y: 0.444, kind: "innkeeper", faction: "A", name: "Posada de Villa Oscura", npc: "Innkeeper Trelayne" },
+      { mapId: 1432, x: 0.355, y: 0.484, kind: "innkeeper", faction: "A", name: "Posada de Thelsamar", npc: "Innkeeper Hearthstove" },
+      { mapId: 1433, x: 0.219, y: 0.448, kind: "innkeeper", faction: "A", name: "Posada de Villa del Lago", npc: "Innkeeper Brianna" },
+      { mapId: 1434, x: 0.270, y: 0.773, kind: "innkeeper", faction: "AH", name: "Posada de Bahía del Botín", npc: "Innkeeper Skindle" },
+      { mapId: 1434, x: 0.315, y: 0.298, kind: "innkeeper", faction: "H", name: "Posada Campamento Grom'gol", npc: "Innkeeper Thulbek" },
+      { mapId: 1435, x: 0.452, y: 0.567, kind: "innkeeper", faction: "H", name: "Posada de Rocal", npc: "Innkeeper Karakul" },
+      { mapId: 1436, x: 0.529, y: 0.537, kind: "innkeeper", faction: "A", name: "Posada Colina del Centinela", npc: "Innkeeper Heather" },
+      { mapId: 1437, x: 0.107, y: 0.610, kind: "innkeeper", faction: "A", name: "Posada Puerto de Menethil", npc: "Innkeeper Helbrek" },
+      // === Capitales ===
+      { mapId: 1453, x: 0.604, y: 0.753, kind: "innkeeper", faction: "A", name: "Posada La Rosa Áurea (Ventormenta)", npc: "Innkeeper Allison" },
+      { mapId: 1454, x: 0.541, y: 0.684, kind: "innkeeper", faction: "H", name: "Posada de Orgrimmar", npc: "Innkeeper Gryshka" },
+      { mapId: 1455, x: 0.181, y: 0.515, kind: "innkeeper", faction: "A", name: "Posada de Forjaz", npc: "Innkeeper Firebrew" },
+      { mapId: 1456, x: 0.458, y: 0.647, kind: "innkeeper", faction: "H", name: "Posada de Cima del Trueno", npc: "Innkeeper Pala" },
+      { mapId: 1457, x: 0.674, y: 0.157, kind: "innkeeper", faction: "A", name: "Posada de Darnassus", npc: "Innkeeper Saelienne" },
+      { mapId: 1458, x: 0.677, y: 0.379, kind: "innkeeper", faction: "H", name: "Posada de Entrañas", npc: "Innkeeper Norman" },
+      // === Zonas de WoW: Forever ===
+      { mapId: 2482, x: 0.129, y: 0.528, kind: "innkeeper", faction: "H", name: "Posada Horda (Monte Hyjal)", npc: "Ortak Lomgok" },
+      { mapId: 2482, x: 0.157, y: 0.505, kind: "innkeeper", faction: "A", name: "Posada Alianza (Monte Hyjal)", npc: "Caitir Flinthew" },
+      { mapId: 2482, x: 0.709, y: 0.515, kind: "innkeeper", faction: "AH", name: "Posada de Nordrassil (Hyjal)", npc: "Sebelia" },
+      { mapId: 2521, x: 0.430, y: 0.432, kind: "innkeeper", faction: "AH", name: "Posada Isla de Zephras (Centro)", npc: "Coriella Calmbreeze" },
+      { mapId: 2521, x: 0.622, y: 0.726, kind: "innkeeper", faction: "AH", name: "Posada Isla de Zephras (Sur)", npc: "Donaal Downbreeze" },
+      { mapId: 2548, x: 0.580, y: 0.451, kind: "innkeeper", faction: "H", name: "Posada Clarofluvial (Horda)", npc: "Innkeeper Toka" },
+      { mapId: 2548, x: 0.646, y: 0.841, kind: "innkeeper", faction: "A", name: "Posada Clarofluvial (Alianza)", npc: "Barracks Master Harlan" },
+      { mapId: 2548, x: 0.788, y: 0.540, kind: "innkeeper", faction: "AH", name: "Posada Clarofluvial (Neutral)", npc: "Innkeeper Zizplink" },
+      { mapId: 2652, x: 0.424, y: 0.697, kind: "innkeeper", faction: "AH", name: "Posada de Shen'dralas", npc: "Adarien" }
+    ];
+
     const SERVICE_NODES = [
       ...REPAIR_NODES,
+      ...INNKEEPER_NODES,
       // === ORGRIMMAR (1454) ===
       { mapId: 1454, x: 0.798, y: 0.312, kind: "class", classFile: "WARRIOR", name: "Instructor de Guerrero", detail: "Salón de los Valientes (Grezz / Sorek)" },
       { mapId: 1454, x: 0.661, y: 0.189, kind: "class", classFile: "HUNTER", name: "Instructor de Cazador", detail: "Valle del Honor (Ormak)" },
@@ -1493,6 +1568,10 @@
         // Simbolo de yunque / forjita para reparar y vender
         return `<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M3 8h5V6h10v3h3v3c-1.8 0-3.2 1-3.8 2.5H16l1.5 3.5H6.5L8 14.5H6.8C4.6 13.8 3 11.7 3 9.2V8zm2 11h14v2H5v-2z"/></svg>`;
       }
+      if (kind === "innkeeper") {
+        // Piedra de hogar (espiral luminosa clasica)
+        return `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.6c4.2 0 7.6 3.7 7.6 8.4 0 4.8-3.4 9.6-7.6 10.4-4.2-.8-7.6-5.6-7.6-10.4 0-4.7 3.4-8.4 7.6-8.4z" fill="currentColor" fill-opacity="0.22"/><path d="M12 12.2c.9 0 1.4-.7 1.3-1.5-.1-1.2-1.4-1.9-2.5-1.5-1.6.5-2.3 2.3-1.7 3.9.8 2 3.2 2.8 5.1 1.9 2.2-1.1 2.9-4 1.6-6.2"/></svg>`;
+      }
       if (kind === "mailbox") {
         // Sobre de correo (buzon)
         return `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>`;
@@ -1509,21 +1588,34 @@
       return `<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M21.7 18.9l-6.6-6.6a5.5 5.5 0 0 1-7.4-7.1l3.2 3.2 2.1-2.1-3.2-3.2a5.5 5.5 0 0 1 7.1 7.4l6.6 6.6a1.5 1.5 0 0 1-2.1 2.1z"/></svg>`;
     }
 
+    let lastRenderedFaction = null;
     function renderServices(mapId) {
       repairLayer.clearLayers();
+      innkeeperLayer.clearLayers();
       mailAuctionLayer.clearLayers();
       classTrainersLayer.clearLayers();
       profTrainersLayer.clearLayers();
       if (!mapId) return;
       const mid = Number(mapId);
       const playerClass = (latestData && latestData.class) ? String(latestData.class).toUpperCase() : "";
+      const playerFaction = (latestData && latestData.faction) ? String(latestData.faction).toLowerCase() : "";
+      lastRenderedFaction = playerFaction;
 
       SERVICE_NODES.filter(n => n.mapId === mid).forEach((n) => {
+        // Filtrar posaderos (Piedra de hogar) estrictamente por faccion del personaje + neutrales
+        if (n.kind === "innkeeper") {
+          if (playerFaction === "horde" && n.faction !== "H" && n.faction !== "AH") return;
+          if (playerFaction === "alliance" && n.faction !== "A" && n.faction !== "AH") return;
+        }
         const isMyClass = n.kind === "class" && playerClass && n.classFile === playerClass;
         let cls = "repair";
         let targetLayer = repairLayer;
         let size = 24;
-        if (n.kind === "mailbox") {
+        if (n.kind === "innkeeper") {
+          cls = "innkeeper";
+          targetLayer = innkeeperLayer;
+          size = 24;
+        } else if (n.kind === "mailbox") {
           cls = "mailbox";
           targetLayer = mailAuctionLayer;
           size = 23;
@@ -1558,11 +1650,14 @@
         } else if (n.faction === "AH") {
           factionBadge = ` <span style="display:inline-block; margin-left:4px; padding:1px 6px; border-radius:999px; font-size:0.68rem; font-weight:700; background:rgba(200,164,93,0.20); color:#f3d796; border:1px solid rgba(200,164,93,0.45);">Neutral</span>`;
         }
+        const detailText = n.kind === "innkeeper"
+          ? `${en ? "Bind Hearthstone" : "Fijar Piedra de hogar"}${n.npc ? ` (${n.npc})` : ""}`
+          : (n.detail || "");
         const gpsBtn = `<div class="popup-btn-row"><button class="popup-btn" onclick="window.setGpsTarget(${mid}, ${n.x}, ${n.y}, '${escapeHtml(n.name).replace(/'/g, "\\'")}')">${en ? "GPS Route" : "Ruta GPS"}</button></div>`;
         const popupHtml = `
           <div>
             <b style="color:#f3d796;">${escapeHtml(n.name)}</b>${factionBadge}${myClassBadge}
-            <div style="font-size:0.76rem; color:#d7e0ec; margin-top:2px;">${escapeHtml(n.detail || "")}</div>
+            <div style="font-size:0.76rem; color:#d7e0ec; margin-top:2px;">${escapeHtml(detailText)}</div>
             <div style="font-size:0.73rem; color:#9eb0c7; margin-top:2px;">Coords: ${(n.x * 100).toFixed(1)}, ${(n.y * 100).toFixed(1)}</div>
             ${gpsBtn}
           </div>
@@ -3248,6 +3343,7 @@
       toggle(customPinsLayer, layerState.customPins);
       toggle(transportLayer, layerState.transport);
       toggle(repairLayer, layerState.repair);
+      toggle(innkeeperLayer, layerState.innkeeper);
       toggle(mailAuctionLayer, layerState.mailAuction);
       toggle(classTrainersLayer, layerState.classTrainers);
       toggle(profTrainersLayer, layerState.profTrainers);
@@ -3324,7 +3420,8 @@
           applyZoneImage(data.mapId);
           if (zoneLinksLayer.getLayers().length === 0) renderZoneLinks(data.mapId);
           if (transportLayer.getLayers().length === 0 && layerState.transport) renderTransport(data.mapId);
-          if (repairLayer.getLayers().length === 0 && classTrainersLayer.getLayers().length === 0 && profTrainersLayer.getLayers().length === 0) {
+          const curFac = (data.faction ? String(data.faction).toLowerCase() : "");
+          if (curFac !== lastRenderedFaction || (repairLayer.getLayers().length === 0 && innkeeperLayer.getLayers().length === 0 && classTrainersLayer.getLayers().length === 0 && profTrainersLayer.getLayers().length === 0)) {
             renderServices(data.mapId);
           }
         }
@@ -3496,6 +3593,7 @@
     bindLayerCheck("chkCustomPins", "customPins", () => latestData && renderCustomPins(getDisplayedMapId()));
     bindLayerCheck("chkTransport", "transport", () => renderTransport(getDisplayedMapId()));
     bindLayerCheck("chkRepair", "repair", () => renderServices(getDisplayedMapId()));
+    bindLayerCheck("chkInnkeeper", "innkeeper", () => renderServices(getDisplayedMapId()));
     bindLayerCheck("chkMailAuction", "mailAuction", () => renderServices(getDisplayedMapId()));
     bindLayerCheck("chkClassTrainers", "classTrainers", () => renderServices(getDisplayedMapId()));
     bindLayerCheck("chkProfTrainers", "profTrainers", () => renderServices(getDisplayedMapId()));
@@ -3560,7 +3658,7 @@
         mobileQuests: "Misiones", mobileBags: "Bolsas",
         layersTitle: "Capas del mapa",
         lActive: "Misiones activas", lDone: "Misiones listas (?)", lAreas: "Áreas de misión (celeste)", lParty: "Grupo", lCustom: "Pines propios",
-        lTransport: "Transporte y vuelos", lRepair: "Reparar / Vender (yunque)", lMail: "Correo y Subastas",
+        lTransport: "Transporte y vuelos", lRepair: "Reparar / Vender (yunque)", lInnkeeper: "Posaderos (Piedra de hogar)", lMail: "Correo y Subastas",
         lClassTr: "Instructores de clase", lProfTr: "Instructores de profesión", lLinks: "Enlaces entre zonas",
         lTrail: "Rastro recorrido", lGrid: "Grilla cartográfica",
         clearTrail: "Limpiar rastro", refreshMaps: "Recargar mapa",
@@ -3587,7 +3685,7 @@
         mobileQuests: "Quests", mobileBags: "Bags",
         layersTitle: "Map layers",
         lActive: "Active quests", lDone: "Ready quests (?)", lAreas: "Quest areas (cyan)", lParty: "Party", lCustom: "Custom pins",
-        lTransport: "Transport & flights", lRepair: "Repair / Vendors (anvil)", lMail: "Mail & Auctions",
+        lTransport: "Transport & flights", lRepair: "Repair / Vendors (anvil)", lInnkeeper: "Innkeepers (Hearthstone)", lMail: "Mail & Auctions",
         lClassTr: "Class trainers", lProfTr: "Profession trainers", lLinks: "Zone links",
         lTrail: "Breadcrumb trail", lGrid: "Coordinate grid",
         clearTrail: "Clear trail", refreshMaps: "Reload map",
@@ -3630,6 +3728,7 @@
       setTxt("lblCustomPins", t.lCustom);
       setTxt("lblTransport", t.lTransport);
       setTxt("lblRepair", t.lRepair);
+      setTxt("lblInnkeeper", t.lInnkeeper);
       setTxt("lblMailAuction", t.lMail);
       setTxt("lblClassTrainers", t.lClassTr);
       setTxt("lblProfTrainers", t.lProfTr);
