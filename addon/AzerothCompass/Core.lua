@@ -333,33 +333,139 @@ local function FindQuestPinFromQuestie(qid, isComplete)
     return nil, nil, nil
 end
 
--- Recolecta areas de spawn de objetivos desde QuestieMap (100 % solo lectura)
--- Retorna hasta 3 clusters compactos {{x, y, r}, ...} en coordenadas normalizadas 0..1
+-- Envolvente convexa 2D (Monotone Chain) para dibujar zonas irregulares reales de spawns
+local function ComputeConvexHull(pts)
+    local n = #pts
+    if n < 3 then return pts end
+    local sorted = {}
+    for i = 1, n do sorted[i] = pts[i] end
+    table.sort(sorted, function(a, b)
+        if a.x == b.x then return a.y < b.y end
+        return a.x < b.x
+    end)
+
+    local function cross(o, a, b)
+        return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x)
+    end
+
+    local lower = {}
+    for i = 1, n do
+        local p = sorted[i]
+        while #lower >= 2 and cross(lower[#lower - 1], lower[#lower], p) <= 0 do
+            table.remove(lower)
+        end
+        table.insert(lower, p)
+    end
+
+    local upper = {}
+    for i = n, 1, -1 do
+        local p = sorted[i]
+        while #upper >= 2 and cross(upper[#upper - 1], upper[#upper], p) <= 0 do
+            table.remove(upper)
+        end
+        table.insert(upper, p)
+    end
+
+    table.remove(lower)
+    table.remove(upper)
+    for i = 1, #upper do table.insert(lower, upper[i]) end
+    return lower
+end
+
+-- Recolecta TODAS las zonas reales de spawn de una mision desde Questie (100 % solo lectura)
+-- Retorna hasta 10 zonas: poligonos irregulares ({poly = {{x,y},...}}) o focos compactos ({x, y, r})
 local function CollectQuestAreasFromQuestie(qid, targetMapId)
     if not qid or not targetMapId then return nil end
     local loader = _G and _G.QuestieLoader
     if type(loader) ~= "table" or type(loader._modules) ~= "table" then return nil end
-    local qMap = loader._modules["QuestieMap"]
-    if type(qMap) ~= "table" or type(qMap.questIdFrames) ~= "table" then return nil end
-    local frames = qMap.questIdFrames[qid]
-    if type(frames) ~= "table" then return nil end
 
     local pts = {}
-    for _, frameName in pairs(frames) do
-        local f = (type(frameName) == "string") and _G[frameName] or frameName
-        if type(f) == "table" and type(f.data) == "table" then
-            local d = f.data
-            local dt = d.Type
-            if dt ~= "complete" and dt ~= "available" then
-                local uiMap = SafeNum(d.UiMapID) or SafeNum(f.AreaID)
-                local fx = SafeNum(f.x) or SafeNum(d.x)
-                local fy = SafeNum(f.y) or SafeNum(d.y)
-                if uiMap and math.floor(uiMap) == targetMapId and fx and fy then
-                    local nx = (fx > 1) and (fx / 100.0) or fx
-                    local ny = (fy > 1) and (fy / 100.0) or fy
-                    if nx > 0 and nx < 1 and ny > 0 and ny < 1 then
-                        table.insert(pts, { x = nx, y = ny })
-                        if #pts >= 40 then break end
+    local seen = {}
+    local function addPt(fx, fy)
+        local sx, sy = SafeNum(fx), SafeNum(fy)
+        if not sx or not sy then return end
+        local nx = (sx > 1) and (sx / 100.0) or sx
+        local ny = (sy > 1) and (sy / 100.0) or sy
+        if nx <= 0 or nx >= 1 or ny <= 0 or ny >= 1 then return end
+        local key = math.floor(nx * 200) * 1000 + math.floor(ny * 200)
+        if not seen[key] and #pts < 120 then
+            seen[key] = true
+            table.insert(pts, { x = nx, y = ny })
+        end
+    end
+
+    -- 1) Spawns directos desde QuestieDB (cubre TODOS los campamentos/zonas de la mision)
+    local qDB = loader._modules["QuestieDB"]
+    local zDB = loader._modules["ZoneDB"]
+    if type(qDB) == "table" and type(zDB) == "table" and qDB.GetQuest and zDB.GetUiMapIdByAreaId then
+        local okQ, qObj = pcall(qDB.GetQuest, qid)
+        if okQ and type(qObj) == "table" then
+            local function collectSpawns(spawns)
+                if type(spawns) ~= "table" then return end
+                for areaId, coordsList in pairs(spawns) do
+                    if type(areaId) == "number" and type(coordsList) == "table" then
+                        local okM, um = pcall(zDB.GetUiMapIdByAreaId, zDB, areaId)
+                        local sm = okM and SafeNum(um) or nil
+                        if sm and math.floor(sm) == targetMapId then
+                            for _, pt in ipairs(coordsList) do
+                                if type(pt) == "table" then addPt(pt[1], pt[2]) end
+                            end
+                        end
+                    end
+                end
+            end
+            local function collectFromNpcs(idList)
+                if type(idList) ~= "table" or not qDB.GetNPC then return end
+                for _, nid in ipairs(idList) do
+                    local okN, npc = pcall(qDB.GetNPC, qDB, nid)
+                    if okN and type(npc) == "table" and npc.spawns then collectSpawns(npc.spawns) end
+                end
+            end
+            local function collectFromObjs(idList)
+                if type(idList) ~= "table" or not qDB.GetObject then return end
+                for _, oid in ipairs(idList) do
+                    local okO, obj = pcall(qDB.GetObject, qDB, oid)
+                    if okO and type(obj) == "table" and obj.spawns then collectSpawns(obj.spawns) end
+                end
+            end
+
+            if type(qObj.triggerEnd) == "table" and type(qObj.triggerEnd[2]) == "table" then
+                collectSpawns(qObj.triggerEnd[2])
+            end
+            if type(qObj.ObjectiveData) == "table" then
+                for _, od in ipairs(qObj.ObjectiveData) do
+                    if type(od) == "table" and od.Id then
+                        if od.Type == "monster" then
+                            collectFromNpcs({ od.Id })
+                        elseif od.Type == "object" then
+                            collectFromObjs({ od.Id })
+                        elseif od.Type == "item" and qDB.GetItem then
+                            local okI, item = pcall(qDB.GetItem, qDB, od.Id)
+                            if okI and type(item) == "table" then
+                                collectFromNpcs(item.npcDrops)
+                                collectFromObjs(item.objectDrops)
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    -- 2) Complementar con pines dibujados en QuestieMap.questIdFrames
+    local qMap = loader._modules["QuestieMap"]
+    if type(qMap) == "table" and type(qMap.questIdFrames) == "table" then
+        local frames = qMap.questIdFrames[qid]
+        if type(frames) == "table" then
+            for _, frameName in pairs(frames) do
+                local f = (type(frameName) == "string") and _G[frameName] or frameName
+                if type(f) == "table" and type(f.data) == "table" then
+                    local d = f.data
+                    if d.Type ~= "complete" and d.Type ~= "available" then
+                        local uiMap = SafeNum(d.UiMapID) or SafeNum(f.AreaID)
+                        if uiMap and math.floor(uiMap) == targetMapId then
+                            addPt(f.x or d.x, f.y or d.y)
+                        end
                     end
                 end
             end
@@ -368,39 +474,95 @@ local function CollectQuestAreasFromQuestie(qid, targetMapId)
 
     if #pts == 0 then return nil end
 
-    -- Agrupar puntos cercanos (< 0.14) en hasta 3 blobs de zona objetivo
+    -- Agrupar puntos cercanos (<= 0.085) en hasta 10 zonas independientes (ej. 2 o 3 zonas de raptors)
     local clusters = {}
     for _, p in ipairs(pts) do
         local placed = false
         for _, cl in ipairs(clusters) do
-            local dx = cl.cx - p.x
-            local dy = cl.cy - p.y
-            if (dx * dx + dy * dy) <= (0.14 * 0.14) then
-                table.insert(cl.pts, p)
-                cl.sx = cl.sx + p.x
-                cl.sy = cl.sy + p.y
-                cl.cx = cl.sx / #cl.pts
-                cl.cy = cl.sy / #cl.pts
-                placed = true
-                break
+            for _, existing in ipairs(cl.pts) do
+                local dx = existing.x - p.x
+                local dy = existing.y - p.y
+                if (dx * dx + dy * dy) <= (0.085 * 0.085) then
+                    table.insert(cl.pts, p)
+                    cl.sx = cl.sx + p.x
+                    cl.sy = cl.sy + p.y
+                    cl.cx = cl.sx / #cl.pts
+                    cl.cy = cl.sy / #cl.pts
+                    placed = true
+                    break
+                end
             end
+            if placed then break end
         end
-        if not placed and #clusters < 3 then
+        if not placed and #clusters < 10 then
             table.insert(clusters, { cx = p.x, cy = p.y, sx = p.x, sy = p.y, pts = { p } })
         end
     end
 
     local out = {}
     for _, cl in ipairs(clusters) do
-        local maxD = (#cl.pts <= 2) and 0.017 or 0.026
-        for _, p in ipairs(cl.pts) do
-            local d = math.sqrt((p.x - cl.cx) * (p.x - cl.cx) + (p.y - cl.cy) * (p.y - cl.cy))
-            if d + 0.012 > maxD then maxD = d + 0.012 end
+        if #cl.pts >= 3 then
+            local hull = ComputeConvexHull(cl.pts)
+            if #hull >= 3 then
+                local poly = {}
+                for _, v in ipairs(hull) do
+                    local dx = v.x - cl.cx
+                    local dy = v.y - cl.cy
+                    local len = math.sqrt(dx * dx + dy * dy)
+                    local pad = 0.011
+                    local px = v.x + (len > 0.0001 and (dx / len) * pad or 0)
+                    local py = v.y + (len > 0.0001 and (dy / len) * pad or 0)
+                    px = math.max(0.005, math.min(0.995, px))
+                    py = math.max(0.005, math.min(0.995, py))
+                    table.insert(poly, { x = px, y = py })
+                end
+                table.insert(out, { poly = poly })
+            else
+                table.insert(out, { x = cl.cx, y = cl.cy, r = 0.018 })
+            end
+        else
+            local maxD = 0.016
+            for _, p in ipairs(cl.pts) do
+                local d = math.sqrt((p.x - cl.cx) * (p.x - cl.cx) + (p.y - cl.cy) * (p.y - cl.cy))
+                if d + 0.011 > maxD then maxD = d + 0.011 end
+            end
+            if maxD > 0.032 then maxD = 0.032 end
+            table.insert(out, { x = cl.cx, y = cl.cy, r = maxD })
         end
-        if maxD > 0.058 then maxD = 0.058 end
-        table.insert(out, { x = cl.cx, y = cl.cy, r = maxD })
     end
     return out
+end
+
+local function GetQuestLiveXP(qid)
+    if not qid then return 0 end
+    if GetQuestLogRewardXP then
+        local ok, xpRaw = pcall(GetQuestLogRewardXP, qid)
+        local xp = ok and SafeNum(xpRaw) or nil
+        if xp and xp > 0 then return math.floor(xp) end
+    end
+    -- Respaldo opcional con QuestieXP (100 % solo lectura)
+    local loader = _G and _G.QuestieLoader
+    if type(loader) == "table" and type(loader._modules) == "table" then
+        local qXP = loader._modules["QuestieXP"]
+        if type(qXP) == "table" and qXP.GetQuestLogRewardXP then
+            local okQ, xpRaw = pcall(qXP.GetQuestLogRewardXP, qXP, qid, true)
+            local xp = okQ and SafeNum(xpRaw) or nil
+            if xp and xp > 0 then return math.floor(xp) end
+        end
+    end
+    return 0
+end
+
+local function GetQuestTagKey(qid)
+    if not qid or not C_QuestLog or not C_QuestLog.GetQuestTagInfo then return "" end
+    local ok, tagInfo = pcall(C_QuestLog.GetQuestTagInfo, qid)
+    if not ok or type(tagInfo) ~= "table" then return "" end
+    local tid = SafeNum(tagInfo.tagID)
+    if tid == 81 or tid == 85 then return "dungeon" end
+    if tid == 62 then return "raid" end
+    if tid == 1 then return "group" end
+    if tid == 41 then return "pvp" end
+    return ""
 end
 
 local function CollectQuests(currentMapID, inInstance)
@@ -563,6 +725,8 @@ local function CollectQuests(currentMapID, inInstance)
 
                     local level = math.floor(SafeNum(info.level) or 0)
                     local targetZone = targetMapId and GetMapNameCached(targetMapId, mapNamesCache) or ""
+                    local qXp = GetQuestLiveXP(qid)
+                    local qTag = GetQuestTagKey(qid)
                     local qAreas = nil
                     if not inInstance and not isComplete and targetMapId then
                         local okA, resA = pcall(CollectQuestAreasFromQuestie, qid, targetMapId)
@@ -575,6 +739,8 @@ local function CollectQuests(currentMapID, inInstance)
                         id = qid,
                         title = SafeStr(info.title),
                         level = level,
+                        xp = qXp,
+                        tag = qTag,
                         difficulty = GetQuestDifficultyTier(level),
                         category = currentHeader,
                         complete = isComplete,
@@ -893,17 +1059,25 @@ local function BuildPayload(event)
         local areaParts = {}
         if type(q.areas) == "table" then
             for _, a in ipairs(q.areas) do
-                if type(a) == "table" and a.x and a.y and a.r then
+                if type(a) == "table" and type(a.poly) == "table" and #a.poly >= 3 then
+                    local vParts = {}
+                    for _, v in ipairs(a.poly) do
+                        table.insert(vParts, string.format('[%s,%s]', FormatNum(v.x), FormatNum(v.y)))
+                    end
+                    table.insert(areaParts, '{"poly":[' .. table.concat(vParts, ",") .. ']}')
+                elseif type(a) == "table" and a.x and a.y and a.r then
                     table.insert(areaParts, string.format('[%s,%s,%s]', FormatNum(a.x), FormatNum(a.y), FormatNum(a.r)))
                 end
             end
         end
         table.insert(sigParts, string.format("%d:%d:%d:%s", q.id, q.complete and 1 or 0, doneCount, #q.objectives))
         table.insert(qParts, string.format(
-            '{"id":%d,"title":%s,"level":%d,"difficulty":%s,"category":%s,"complete":%s,"x":%s,"y":%s,"targetMapId":%s,"targetZone":%s,"targetX":%s,"targetY":%s,"areas":[%s],"objectives":[%s]}',
+            '{"id":%d,"title":%s,"level":%d,"xp":%d,"tag":%s,"difficulty":%s,"category":%s,"complete":%s,"x":%s,"y":%s,"targetMapId":%s,"targetZone":%s,"targetX":%s,"targetY":%s,"areas":[%s],"objectives":[%s]}',
             q.id,
             JsonEscape(q.title),
             q.level,
+            q.xp or 0,
+            JsonEscape(q.tag or ""),
             JsonEscape(q.difficulty or ""),
             JsonEscape(q.category or ""),
             q.complete and "true" or "false",
@@ -1815,6 +1989,7 @@ pcall(f.RegisterEvent, f, "QUEST_TURNED_IN")
 f:RegisterEvent("GROUP_ROSTER_UPDATE")
 f:RegisterEvent("BAG_UPDATE_DELAYED")
 pcall(f.RegisterEvent, f, "PLAYER_MONEY")
+pcall(f.RegisterEvent, f, "PLAYER_LEVEL_UP")
 pcall(f.RegisterEvent, f, "PLAYER_DEAD")
 pcall(f.RegisterEvent, f, "PLAYER_ALIVE")
 pcall(f.RegisterEvent, f, "PLAYER_UNGHOST")
@@ -1858,7 +2033,7 @@ f:SetScript("OnEvent", function(_, event)
         end
     elseif event == "ZONE_CHANGED_NEW_AREA" or event == "QUEST_LOG_UPDATE" or event == "QUEST_ACCEPTED"
         or event == "QUEST_REMOVED" or event == "QUEST_TURNED_IN" or event == "BAG_UPDATE_DELAYED"
-        or event == "PLAYER_MONEY" or event == "PLAYER_DEAD" or event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST" then
+        or event == "PLAYER_MONEY" or event == "PLAYER_LEVEL_UP" or event == "PLAYER_DEAD" or event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST" then
         ScheduleLiveDelta()
     end
 end)

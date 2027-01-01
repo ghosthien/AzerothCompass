@@ -710,11 +710,75 @@
       will-change: transform;
     }
     .quest-pin {
+      position: relative;
       width: 28px; height: 28px; border-radius: 50%;
       background: #e6bc45; color: #111; font-weight: 900;
       display: grid; place-items: center; font-size: 15px;
       border: 2px solid #fff5d6;
       box-shadow: 0 0 14px rgba(230, 188, 69, 0.88);
+    }
+    .quest-pin.selected {
+      box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.45), 0 0 18px rgba(56, 189, 248, 0.95) !important;
+      transform: scale(1.08);
+    }
+    .quest-pin-lvl {
+      position: absolute;
+      top: -7px; right: -8px;
+      min-width: 16px; height: 14px; padding: 0 3px;
+      border-radius: 999px;
+      background: rgba(10, 14, 24, 0.94);
+      color: #f8fafc;
+      font-size: 9px; font-weight: 800; line-height: 13px;
+      text-align: center;
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
+      pointer-events: none;
+    }
+    .quest-badge.dungeon {
+      background: rgba(168, 85, 247, 0.22);
+      color: #d8b4fe;
+      border: 1px solid rgba(168, 85, 247, 0.45);
+    }
+    .quest-popup-title {
+      color: #f3d796;
+      font-weight: 700;
+      font-size: 0.9rem;
+      line-height: 1.25;
+      display: block;
+    }
+    .quest-popup-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      margin-top: 5px;
+      margin-bottom: 5px;
+    }
+    .quest-kind-pill {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 0.67rem;
+      font-weight: 700;
+      background: rgba(56, 189, 248, 0.18);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      white-space: nowrap;
+    }
+    .quest-xp-pill {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 0.67rem;
+      font-weight: 700;
+      background: rgba(192, 132, 252, 0.18);
+      color: #e9d5ff;
+      border: 1px solid rgba(192, 132, 252, 0.42);
+      white-space: nowrap;
+    }
+    .quest-item.selected {
+      border-color: rgba(56, 189, 248, 0.72) !important;
+      background: rgba(56, 189, 248, 0.11) !important;
     }
     .quest-pin.diff-gray {
       background: #7d8796; color: #111;
@@ -977,6 +1041,7 @@
       <button class="filter-pill" data-filter="zone">Esta zona</button>
       <button class="filter-pill" data-filter="active">Activas</button>
       <button class="filter-pill" data-filter="done">Listas</button>
+      <button class="filter-pill" data-filter="dungeon">Calabozo</button>
       <button class="filter-pill" data-filter="class">Clase</button>
       <button class="filter-pill" data-filter="seasonal">Estacional</button>
     </div>
@@ -994,7 +1059,7 @@
     </div>
     <label class="layer-row"><span id="lblActiveQuests">Misiones activas</span><input type="checkbox" id="chkActiveQuests" checked /></label>
     <label class="layer-row"><span id="lblDoneQuests">Misiones listas (?)</span><input type="checkbox" id="chkDoneQuests" checked /></label>
-    <label class="layer-row"><span id="lblQuestAreas">Áreas de misión (celeste)</span><input type="checkbox" id="chkQuestAreas" checked /></label>
+    <label class="layer-row"><span id="lblQuestAreas">Áreas de misión (al seleccionar)</span><input type="checkbox" id="chkQuestAreas" checked /></label>
     <label class="layer-row"><span id="lblParty">Grupo</span><input type="checkbox" id="chkParty" checked /></label>
     <label class="layer-row"><span id="lblCustomPins">Pines propios</span><input type="checkbox" id="chkCustomPins" checked /></label>
     <label class="layer-row"><span id="lblTransport">Transporte y vuelos</span><input type="checkbox" id="chkTransport" checked /></label>
@@ -2835,20 +2900,88 @@
     }
 
     function getQuestDifficulty(quest, playerLevel) {
+      const qLvl = Number(quest.level);
+      const pLvl = Number(playerLevel);
+      if (qLvl > 0 && pLvl > 0) {
+        const diff = qLvl - pLvl;
+        if (diff >= 5) return "red";
+        if (diff >= 3) return "orange";
+        if (diff >= -2) return "yellow";
+        if (-diff <= getQuestGreenRange(pLvl)) return "green";
+        return "gray";
+      }
       const valid = ["gray", "green", "yellow", "orange", "red"];
       if (quest.difficulty && valid.includes(quest.difficulty)) {
         return quest.difficulty;
       }
-      const qLvl = Number(quest.level);
-      const pLvl = Number(playerLevel);
-      if (!qLvl || !pLvl) return "yellow";
+      return "yellow";
+    }
 
-      const diff = qLvl - pLvl;
-      if (diff >= 5) return "red";
-      if (diff >= 3) return "orange";
-      if (diff >= -2) return "yellow";
-      if (-diff <= getQuestGreenRange(pLvl)) return "green";
-      return "gray";
+    const DUNGEON_CATEGORIES = [
+      "cueva de los lamentos", "wailing caverns",
+      "sima ígnea", "sima ignea", "ragefire chasm",
+      "minas de la muerte", "deadmines", "the deadmines",
+      "castillo de colmillo oscuro", "shadowfang keep",
+      "cavernas de brazanegra", "blackfathom deeps",
+      "las mazmorras", "the stockade", "stockade",
+      "gnomeregan",
+      "horado rajacieno", "razorfen kraul",
+      "monasterio escarlata", "scarlet monastery",
+      "zahúrda rajacieno", "zahurda rajacieno", "razorfen downs",
+      "uldaman",
+      "zul'farrak", "zulfarrak",
+      "maraudon",
+      "templo de atal'hakkar", "sunken temple", "temple of atal'hakkar",
+      "profundidades de roca negra", "blackrock depths",
+      "cumbre de roca negra", "blackrock spire",
+      "la masacre", "dire maul",
+      "scholomance",
+      "stratholme",
+      "núcleo de magma", "molten core",
+      "guarida de onyxia", "onyxia's lair",
+      "guarida de alanegra", "blackwing lair",
+      "zul'gurub", "ahn'qiraj", "naxxramas", "karazhan"
+    ];
+
+    function isDungeonQuest(q) {
+      const tag = String(q.tag || "").toLowerCase();
+      if (tag === "dungeon" || tag === "raid") return true;
+      const cat = String(q.category || "").trim().toLowerCase();
+      if (!cat) return false;
+      return DUNGEON_CATEGORIES.some((d) => cat === d || cat.includes(d));
+    }
+
+    // Estima o escala la XP real de la mision segun el nivel actual del jugador (escala oficial de WoW Classic/Forever)
+    function getQuestLiveXpInfo(q, playerLevel) {
+      const qLvl = Number(q.level) || 0;
+      const pLvl = Number(playerLevel) || 0;
+      const rawXp = Number(q.xp) || 0;
+      if (rawXp > 0) {
+        return { xp: Math.round(rawXp), exact: true };
+      }
+      if (!qLvl) return null;
+      // Tabla base aproximada de XP por nivel de mision en Classic/Forever (usada solo si aun no viene q.xp)
+      const baseTable = [
+        0, 40, 80, 140, 210, 300, 410, 520, 625, 700,
+        800, 875, 900, 975, 1050, 1150, 1250, 1350, 1450, 1550,
+        1650, 1750, 1850, 1950, 2050, 2150, 2250, 2350, 2450, 2550,
+        2650, 2750, 2850, 2950, 3050, 3150, 3250, 3350, 3450, 3550,
+        3650, 3750, 3850, 3950, 4050, 4200, 4350, 4500, 4650, 4800,
+        4950, 5100, 5250, 5400, 5600, 5800, 6000, 6200, 6400, 6600, 6800
+      ];
+      const baseXp = baseTable[Math.max(1, Math.min(60, qLvl))] || 1000;
+      let mult = 1.0;
+      if (pLvl > 0) {
+        const delta = pLvl - qLvl;
+        if (delta <= 5) mult = 1.0;
+        else if (delta === 6) mult = 0.8;
+        else if (delta === 7) mult = 0.6;
+        else if (delta === 8) mult = 0.4;
+        else if (delta === 9) mult = 0.2;
+        else mult = 0.1;
+      }
+      const scaled = Math.max(10, Math.round((baseXp * mult) / 10) * 10);
+      return { xp: scaled, exact: false };
     }
 
     const CLASS_CATEGORIES = new Set([
@@ -2990,6 +3123,97 @@
     }
 
     const questAreasById = new Map();
+    const questAreaDataById = new Map();
+    const questListItemsById = new Map();
+    let selectedQuestId = null;
+
+    function clearSelectedQuestArea() {
+      selectedQuestId = null;
+      questAreasLayer.clearLayers();
+      questAreasById.clear();
+      document.querySelectorAll(".quest-item.selected").forEach((el) => el.classList.remove("selected"));
+      document.querySelectorAll(".quest-pin.selected").forEach((el) => el.classList.remove("selected"));
+    }
+
+    function renderSelectedQuestArea(questId) {
+      questAreasLayer.clearLayers();
+      questAreasById.clear();
+      document.querySelectorAll(".quest-item.selected").forEach((el) => el.classList.remove("selected"));
+      document.querySelectorAll(".quest-pin.selected").forEach((el) => el.classList.remove("selected"));
+
+      selectedQuestId = questId;
+      if (!questId) return;
+
+      const listEl = questListItemsById.get(questId);
+      if (listEl) listEl.classList.add("selected");
+      const m = questMarkersById.get(questId);
+      if (m && m.getElement()) {
+        const pinEl = m.getElement().querySelector(".quest-pin");
+        if (pinEl) pinEl.classList.add("selected");
+      }
+
+      if (!layerState.questAreas) return;
+      const spec = questAreaDataById.get(questId);
+      if (!spec || !spec.shapes || !spec.shapes.length) return;
+
+      const drawn = [];
+      const zoneStyle = {
+        color: "#7dd3fc",
+        weight: 1.8,
+        opacity: 0.88,
+        dashArray: "5 4",
+        fillColor: "#38bdf8",
+        fillOpacity: 0.24,
+        interactive: false
+      };
+
+      spec.shapes.forEach((ar, idx) => {
+        if (ar && typeof ar === "object" && Array.isArray(ar.poly) && ar.poly.length >= 3) {
+          const latlngs = ar.poly.map((pt) => wowToLatLng(Number(pt[0]), Number(pt[1])));
+          const poly = L.polygon(latlngs, { ...zoneStyle, smoothFactor: 1.2 }).addTo(questAreasLayer);
+          drawn.push(poly);
+          // Si hay multiples zonas (ej. 2 o 3 zonas de raptors), marcar suavemente cada zona adicional
+          if (spec.shapes.length > 1) {
+            const cx = ar.poly.reduce((s, p) => s + Number(p[0]), 0) / ar.poly.length;
+            const cy = ar.poly.reduce((s, p) => s + Number(p[1]), 0) / ar.poly.length;
+            if (!spec.mainPin || Math.hypot((cx - spec.mainPin.x) * 1.5, cy - spec.mainPin.y) > 0.03) {
+              const dot = L.circleMarker(wowToLatLng(cx, cy), {
+                radius: 5,
+                color: "#e0f2fe",
+                weight: 1.5,
+                fillColor: "#38bdf8",
+                fillOpacity: 0.9,
+                interactive: false
+              }).addTo(questAreasLayer);
+              drawn.push(dot);
+            }
+          }
+        } else if (Array.isArray(ar) && ar.length >= 3) {
+          const ax = Number(ar[0]), ay = Number(ar[1]), rad = Number(ar[2]);
+          if (!Number.isFinite(ax) || !Number.isFinite(ay) || !Number.isFinite(rad)) return;
+          const radiusUnits = Math.max(1.7, Math.min(6.4, rad * 105));
+          const blob = L.circle(wowToLatLng(ax, ay), { ...zoneStyle, radius: radiusUnits }).addTo(questAreasLayer);
+          drawn.push(blob);
+          if (spec.shapes.length > 1 && spec.mainPin && Math.hypot((ax - spec.mainPin.x) * 1.5, ay - spec.mainPin.y) > 0.03) {
+            const dot = L.circleMarker(wowToLatLng(ax, ay), {
+              radius: 5,
+              color: "#e0f2fe",
+              weight: 1.5,
+              fillColor: "#38bdf8",
+              fillOpacity: 0.9,
+              interactive: false
+            }).addTo(questAreasLayer);
+            drawn.push(dot);
+          }
+        }
+      });
+
+      if (drawn.length) questAreasById.set(questId, drawn);
+    }
+
+    map.on("click", () => {
+      if (selectedQuestId !== null) clearSelectedQuestArea();
+    });
 
     // Clasifica el tipo de objetivo de una mision (kill, loot, slay_loot, interact, default)
     function classifyQuestObjective(q) {
@@ -3094,17 +3318,6 @@
       return 0.040;
     }
 
-    function highlightQuestArea(questId, active) {
-      const shapes = questAreasById.get(questId);
-      if (!shapes || !shapes.length) return;
-      shapes.forEach((sh) => {
-        sh.setStyle(active
-          ? { fillOpacity: 0.34, opacity: 0.92, weight: 2.2 }
-          : { fillOpacity: 0.16, opacity: 0.52, weight: 1.4 }
-        );
-      });
-    }
-
     function renderQuests(quests) {
       const questList = document.getElementById("questList");
       const questCount = document.getElementById("questCount");
@@ -3117,12 +3330,15 @@
       questDoneLayer.clearLayers();
       questMarkersById.clear();
       questAreasById.clear();
+      questAreaDataById.clear();
+      questListItemsById.clear();
       questList.innerHTML = "";
 
       const filtered = quests.filter((q) => {
         if (questFilterMode === "zone" && !isQuestInCurrentZone(q)) return false;
         if (questFilterMode === "active" && q.complete) return false;
         if (questFilterMode === "done" && !q.complete) return false;
+        if (questFilterMode === "dungeon" && !isDungeonQuest(q)) return false;
         if (questFilterMode === "class" && !isClassQuest(q)) return false;
         if (questFilterMode === "seasonal" && !isSeasonalQuest(q)) return false;
         if (!filterText) return true;
@@ -3138,27 +3354,29 @@
       if (mobileQBadge) mobileQBadge.textContent = quests.length;
 
       if (filtered.length === 0) {
-        questList.innerHTML = `<div style="padding:14px; text-align:center; opacity:0.65; font-size:0.85rem;">Sin misiones para mostrar.</div>`;
+        questList.innerHTML = `<div style="padding:14px; text-align:center; opacity:0.65; font-size:0.85rem;">${isUiEn() ? "No quests to show." : "Sin misiones para mostrar."}</div>`;
         return;
       }
 
-      // Agrupar misiones por categoria especial (Clase / Estacional) o por zona real
+      // Agrupar misiones por categoria especial (Calabozo / Clase / Estacional) o por zona real
       const groupMap = new Map();
       filtered.forEach((q) => {
-        const specialClass = isClassQuest(q);
-        const specialSeasonal = isSeasonalQuest(q);
-        const zName = (specialClass || specialSeasonal)
-          ? (q.category || q.targetZone || "Otras misiones")
-          : (q.targetZone || q.category || "Otras misiones");
-        if (!groupMap.has(zName)) {
-          groupMap.set(zName, {
+        const specialDungeon = isDungeonQuest(q);
+        const specialClass = !specialDungeon && isClassQuest(q);
+        const specialSeasonal = !specialDungeon && !specialClass && isSeasonalQuest(q);
+        const zName = (specialDungeon || specialClass || specialSeasonal)
+          ? (q.category || q.targetZone || (isUiEn() ? "Other quests" : "Otras misiones"))
+          : (q.targetZone || q.category || (isUiEn() ? "Other quests" : "Otras misiones"));
+        const gKey = (specialDungeon ? "d:" : (specialClass ? "c:" : (specialSeasonal ? "s:" : "z:"))) + zName;
+        if (!groupMap.has(gKey)) {
+          groupMap.set(gKey, {
             zoneName: zName,
-            mapId: (specialClass || specialSeasonal) ? null : (q.targetMapId ? Number(q.targetMapId) : null),
-            kind: specialClass ? "class" : (specialSeasonal ? "seasonal" : "zone"),
+            mapId: (specialDungeon || specialClass || specialSeasonal) ? null : (q.targetMapId ? Number(q.targetMapId) : null),
+            kind: specialDungeon ? "dungeon" : (specialClass ? "class" : (specialSeasonal ? "seasonal" : "zone")),
             quests: []
           });
         }
-        const grp = groupMap.get(zName);
+        const grp = groupMap.get(gKey);
         if (grp.kind === "zone" && !grp.mapId && q.targetMapId) grp.mapId = Number(q.targetMapId);
         grp.quests.push(q);
       });
@@ -3171,25 +3389,37 @@
         const aReal = realMapId && a.mapId === realMapId ? 0 : 1;
         const bReal = realMapId && b.mapId === realMapId ? 0 : 1;
         if (aReal !== bReal) return aReal - bReal;
-        const kindRank = (k) => k === "zone" ? 0 : (k === "class" ? 1 : 2);
+        const kindRank = (k) => k === "zone" ? 0 : (k === "dungeon" ? 1 : (k === "class" ? 2 : 3));
         if (kindRank(a.kind) !== kindRank(b.kind)) return kindRank(a.kind) - kindRank(b.kind);
         return a.zoneName.localeCompare(b.zoneName, "es");
       });
 
       groups.forEach((grp) => {
+        // Ordenar SIEMPRE de menor a mayor nivel dentro de cada grupo
+        grp.quests.sort((a, b) => {
+          const la = Number(a.level) || 999;
+          const lb = Number(b.level) || 999;
+          if (la !== lb) return la - lb;
+          return (a.title || "").localeCompare(b.title || "", "es");
+        });
+
         const isGroupDisplayed = !!(displayMapId && grp.mapId === Number(displayMapId));
         const isGroupRemote = !!(grp.mapId && (!displayMapId || grp.mapId !== Number(displayMapId)));
 
         const groupEl = document.createElement("div");
         groupEl.className = "quest-group" + (collapsedQuestGroups.has(grp.zoneName) ? " collapsed" : "");
 
+        const dungeonTag = grp.kind === "dungeon"
+          ? `<span class="quest-badge dungeon" style="margin-left:2px;">${isUiEn() ? "Dungeon" : "Calabozo"}</span>`
+          : "";
         const headerEl = document.createElement("div");
         headerEl.className = "quest-group-header" + (isGroupDisplayed ? " current-zone" : "");
         headerEl.innerHTML = `
           <span class="quest-group-caret">▾</span>
           <span>${escapeHtml(grp.zoneName)}</span>
+          ${dungeonTag}
           <span class="quest-group-count">${grp.quests.length}</span>
-          ${isGroupRemote ? '<span class="quest-group-map-btn">Ver mapa</span>' : ''}
+          ${isGroupRemote ? `<span class="quest-group-map-btn">${isUiEn() ? "View map" : "Ver mapa"}</span>` : ''}
         `;
         headerEl.onclick = (ev) => {
           if (ev.target.closest(".quest-group-map-btn") && grp.mapId) {
@@ -3213,6 +3443,8 @@
           const diff = getQuestDifficulty(q, playerLevel);
           const pinCoords = getQuestCoordsForMap(q, displayMapId);
           const isRemoteZone = !!(q.targetMapId && displayMapId && Number(q.targetMapId) !== Number(displayMapId));
+          const qDungeon = isDungeonQuest(q);
+          const xpInfo = getQuestLiveXpInfo(q, playerLevel);
           const extraMeta = grp.kind !== "zone"
             ? (q.targetZone || "")
             : (q.category && q.category.toLowerCase() !== grp.zoneName.toLowerCase() ? q.category : "");
@@ -3222,37 +3454,20 @@
           if (pinCoords) {
             const qlatlng = wowToLatLng(pinCoords.x, pinCoords.y);
             const pinCls = q.complete ? "done" : ("diff-" + diff);
+            const lvlChip = q.level ? `<span class="quest-pin-lvl">${Number(q.level)}</span>` : "";
             const qIcon = L.divIcon({
               className: "",
               iconSize: [28, 28],
               iconAnchor: [14, 14],
-              html: `<div class="quest-pin ${pinCls}">${makeQuestPinGlyph(qKind)}</div>`
+              html: `<div class="quest-pin ${pinCls}">${makeQuestPinGlyph(qKind)}${lvlChip}</div>`
             });
 
-            // Zona celeste semitransparente donde se realiza la mision activa
+            // Registrar areas de la mision activa (solo se dibujan en celeste al seleccionarla)
             if (!q.complete) {
               const areaList = (Array.isArray(q.areas) && q.areas.length > 0 && Number(q.targetMapId) === Number(displayMapId))
                 ? q.areas
                 : [[pinCoords.x, pinCoords.y, getQuestFallbackRadius(q, qKind)]];
-              const shapes = [];
-              areaList.forEach((ar) => {
-                if (!Array.isArray(ar) || ar.length < 3) return;
-                const ax = Number(ar[0]), ay = Number(ar[1]), rad = Number(ar[2]);
-                if (!Number.isFinite(ax) || !Number.isFinite(ay) || !Number.isFinite(rad)) return;
-                const radiusUnits = Math.max(1.7, Math.min(6.4, rad * 105));
-                const blob = L.circle(wowToLatLng(ax, ay), {
-                  radius: radiusUnits,
-                  color: "#7dd3fc",
-                  weight: 1.4,
-                  opacity: 0.52,
-                  dashArray: "5 4",
-                  fillColor: "#38bdf8",
-                  fillOpacity: 0.16,
-                  interactive: false
-                }).addTo(questAreasLayer);
-                shapes.push(blob);
-              });
-              if (shapes.length) questAreasById.set(q.id, shapes);
+              questAreaDataById.set(q.id, { shapes: areaList, mainPin: pinCoords });
             }
 
             const objHtml = (q.objectives || [])
@@ -3262,53 +3477,75 @@
             const distHtml = `<div style="margin-top:5px; font-size:0.75rem; color:#9eb0c7;">Coords: ${(pinCoords.x * 100).toFixed(1)}, ${(pinCoords.y * 100).toFixed(1)}${distPart}</div>`;
             const gpsAction = `<div class="popup-btn-row"><button class="popup-btn" onclick="window.setGpsTarget(${Number(displayMapId)}, ${pinCoords.x}, ${pinCoords.y}, '${escapeHtml(q.title).replace(/'/g, "\\'")}')">${isUiEn() ? "GPS Route" : "Trazar ruta GPS"}</button></div>`;
             const targetLayer = q.complete ? questDoneLayer : questActiveLayer;
-            const lvlBadge = `<span class="quest-badge diff-${diff}" style="margin-right:5px;">${isUiEn() ? "Lv." : "Nv."}${q.level || "?"}</span>`;
-            const kindBadge = `<span style="display:inline-block; margin-left:5px; padding:1px 6px; border-radius:999px; font-size:0.66rem; font-weight:700; background:rgba(56,189,248,0.18); color:#7dd3fc; border:1px solid rgba(56,189,248,0.38);">${escapeHtml(getQuestKindLabel(qKind))}</span>`;
+            const lvlBadge = `<span class="quest-badge diff-${diff}">${isUiEn() ? "Lv." : "Nv."}${q.level || "?"}</span>`;
+            const kindBadge = `<span class="quest-kind-pill">${escapeHtml(getQuestKindLabel(qKind))}</span>`;
+            const xpBadge = xpInfo ? `<span class="quest-xp-pill">${xpInfo.exact ? "+" : "~"}${xpInfo.xp.toLocaleString(isUiEn() ? "en-US" : "es-CL")} XP</span>` : "";
+            const dungBadge = qDungeon ? `<span class="quest-badge dungeon">${isUiEn() ? "Dungeon" : "Calabozo"}</span>` : "";
+            const zonesCountNote = (!q.complete && Array.isArray(q.areas) && q.areas.length > 1 && Number(q.targetMapId) === Number(displayMapId))
+              ? `<span class="quest-kind-pill">${q.areas.length} ${isUiEn() ? "zones" : "zonas"}</span>`
+              : "";
+            const popupHtml = `
+              <div>
+                <span class="quest-popup-title">${escapeHtml(q.title)}</span>
+                <div class="quest-popup-meta">${lvlBadge}${kindBadge}${xpBadge}${dungBadge}${zonesCountNote}</div>
+                ${objHtml}
+                ${distHtml}
+                ${gpsAction}
+              </div>
+            `;
             marker = L.marker(qlatlng, { icon: qIcon, zIndexOffset: q.complete ? 420 : (diff === "gray" ? 120 : 280) })
-              .bindPopup(`<div>${lvlBadge}<b style="color:#f3d796;">${escapeHtml(q.title)}</b>${kindBadge}</div>${objHtml}${distHtml}${gpsAction}`)
-              .on("popupopen", () => highlightQuestArea(q.id, true))
-              .on("popupclose", () => highlightQuestArea(q.id, false))
+              .bindPopup(popupHtml)
+              .on("popupopen", () => renderSelectedQuestArea(q.id))
+              .on("popupclose", () => {
+                if (selectedQuestId === q.id) clearSelectedQuestArea();
+              })
               .addTo(targetLayer);
             questMarkersById.set(q.id, marker);
           }
 
           const tagHtml = marker
             ? '<span class="quest-pin-tag">◎ Pin</span>'
-            : (isRemoteZone ? '<span class="quest-pin-tag remote">Ver mapa</span>' : '');
+            : (isRemoteZone ? `<span class="quest-pin-tag remote">${isUiEn() ? "View map" : "Ver mapa"}</span>` : '');
 
           const item = document.createElement("div");
-          item.className = "quest-item";
+          item.className = "quest-item" + (selectedQuestId === q.id ? " selected" : "");
+          const listXp = xpInfo ? `<span class="quest-xp-pill" style="font-size:0.64rem; padding:0 5px;">${xpInfo.exact ? "+" : "~"}${xpInfo.xp.toLocaleString(isUiEn() ? "en-US" : "es-CL")} XP</span>` : "";
           item.innerHTML = `
             <div class="quest-name">
-              <span class="quest-badge diff-${diff}">Nv.${q.level || "?"}</span>
-              ${q.complete ? '<span class="quest-badge done">✓ Lista</span>' : ''}
+              <span class="quest-badge diff-${diff}">${isUiEn() ? "Lv." : "Nv."}${q.level || "?"}</span>
+              ${q.complete ? `<span class="quest-badge done">✓ ${isUiEn() ? "Ready" : "Lista"}</span>` : ''}
               <span class="${diff === "gray" ? "quest-title-gray" : ""}">${escapeHtml(q.title)}</span>
               ${tagHtml}
             </div>
-            ${extraMeta ? `<div class="quest-zone-tag">${escapeHtml(extraMeta)}</div>` : ''}
+            <div class="quest-popup-meta" style="margin-top:3px; margin-bottom:2px;">
+              ${listXp}
+              ${qDungeon && grp.kind !== "dungeon" ? `<span class="quest-badge dungeon">${isUiEn() ? "Dungeon" : "Calabozo"}</span>` : ''}
+              ${extraMeta ? `<span class="quest-zone-tag" style="margin:0;">${escapeHtml(extraMeta)}</span>` : ''}
+            </div>
             ${(q.objectives || []).map(o => `<div class="quest-obj ${o.finished ? "done" : ""}">${escapeHtml(o.text)}</div>`).join("")}
           `;
-          item.onmouseenter = () => highlightQuestArea(q.id, true);
-          item.onmouseleave = () => highlightQuestArea(q.id, false);
+          questListItemsById.set(q.id, item);
           item.onclick = () => {
             if (isRemoteZone) {
               if (isCompactScreen()) closeQuestPanel();
+              selectedQuestId = q.id;
               enterPreviewMap(q.targetMapId, q.targetZone || grp.zoneName || `Zona ${q.targetMapId}`, q.id);
               return;
             }
             if (marker) {
               const visible = q.complete ? layerState.doneQuests : layerState.activeQuests;
               if (!visible) {
-                showToast("Activa la capa de misiones en ◫ para ver el pin");
+                showToast(isUiEn() ? "Enable quests layer in ◫ to see pin" : "Activa la capa de misiones en ◫ para ver el pin");
                 return;
               }
               if (isCompactScreen()) closeQuestPanel();
               followMode = false;
               document.getElementById("btnFollow").classList.remove("active");
-              map.flyTo(marker.getLatLng(), 3.5, { duration: 0.45 });
+              renderSelectedQuestArea(q.id);
+              map.flyTo(marker.getLatLng(), 3.2, { duration: 0.45 });
               marker.openPopup();
             } else if (isCompactScreen()) {
-              showToast("Esta misión no tiene coordenadas en este mapa");
+              showToast(isUiEn() ? "This quest has no coordinates on this map" : "Esta misión no tiene coordenadas en este mapa");
             }
           };
           bodyEl.appendChild(item);
@@ -3318,6 +3555,15 @@
         groupEl.appendChild(bodyEl);
         questList.appendChild(groupEl);
       });
+
+      // Mantener resaltada la mision seleccionada si sigue existiendo tras un refresco en vivo
+      if (selectedQuestId !== null) {
+        if (questAreaDataById.has(selectedQuestId) || questMarkersById.has(selectedQuestId)) {
+          renderSelectedQuestArea(selectedQuestId);
+        } else {
+          clearSelectedQuestArea();
+        }
+      }
     }
 
     function renderCorpse(corpse, displayMapId) {
@@ -3628,7 +3874,10 @@
     };
     bindLayerCheck("chkActiveQuests", "activeQuests");
     bindLayerCheck("chkDoneQuests", "doneQuests");
-    bindLayerCheck("chkQuestAreas", "questAreas");
+    bindLayerCheck("chkQuestAreas", "questAreas", () => {
+      if (layerState.questAreas && selectedQuestId !== null) renderSelectedQuestArea(selectedQuestId);
+      else questAreasLayer.clearLayers();
+    });
     bindLayerCheck("chkParty", "party", () => latestData && renderParty(latestData.party || []));
     bindLayerCheck("chkCustomPins", "customPins", () => latestData && renderCustomPins(getDisplayedMapId()));
     bindLayerCheck("chkTransport", "transport", () => renderTransport(getDisplayedMapId()));
@@ -3694,10 +3943,10 @@
         bagSearchPh: "Buscar en tus bolsas...",
         questsTitle: "Misiones",
         questSearchPh: "Filtrar misiones o zona...",
-        fAll: "Todas", fZone: "Esta zona", fActive: "Activas", fDone: "Listas", fClass: "Clase", fSeasonal: "Estacional",
+        fAll: "Todas", fZone: "Esta zona", fActive: "Activas", fDone: "Listas", fDungeon: "Calabozo", fClass: "Clase", fSeasonal: "Estacional",
         mobileQuests: "Misiones", mobileBags: "Bolsas",
         layersTitle: "Capas del mapa",
-        lActive: "Misiones activas", lDone: "Misiones listas (?)", lAreas: "Áreas de misión (celeste)", lParty: "Grupo", lCustom: "Pines propios",
+        lActive: "Misiones activas", lDone: "Misiones listas (?)", lAreas: "Áreas de misión (al seleccionar)", lParty: "Grupo", lCustom: "Pines propios",
         lTransport: "Transporte y vuelos", lRepair: "Reparar / Vender (yunque)", lInnkeeper: "Posaderos (Piedra de hogar)", lMail: "Correo y Subastas",
         lClassTr: "Instructores de clase", lProfTr: "Instructores de profesión", lLinks: "Enlaces entre zonas",
         lTrail: "Rastro recorrido", lGrid: "Grilla cartográfica",
@@ -3721,10 +3970,10 @@
         bagSearchPh: "Search your bags...",
         questsTitle: "Quests",
         questSearchPh: "Filter quests or zone...",
-        fAll: "All", fZone: "This zone", fActive: "Active", fDone: "Ready", fClass: "Class", fSeasonal: "Seasonal",
+        fAll: "All", fZone: "This zone", fActive: "Active", fDone: "Ready", fDungeon: "Dungeon", fClass: "Class", fSeasonal: "Seasonal",
         mobileQuests: "Quests", mobileBags: "Bags",
         layersTitle: "Map layers",
-        lActive: "Active quests", lDone: "Ready quests (?)", lAreas: "Quest areas (cyan)", lParty: "Party", lCustom: "Custom pins",
+        lActive: "Active quests", lDone: "Ready quests (?)", lAreas: "Quest areas (on select)", lParty: "Party", lCustom: "Custom pins",
         lTransport: "Transport & flights", lRepair: "Repair / Vendors (anvil)", lInnkeeper: "Innkeepers (Hearthstone)", lMail: "Mail & Auctions",
         lClassTr: "Class trainers", lProfTr: "Profession trainers", lLinks: "Zone links",
         lTrail: "Breadcrumb trail", lGrid: "Coordinate grid",
@@ -3754,7 +4003,7 @@
       const bs = document.getElementById("bagSearch"); if (bs) bs.placeholder = t.bagSearchPh;
       setTxt("questsTitleLbl", t.questsTitle);
       const qs = document.getElementById("questSearch"); if (qs) qs.placeholder = t.questSearchPh;
-      const pillMap = { all: t.fAll, zone: t.fZone, active: t.fActive, done: t.fDone, class: t.fClass, seasonal: t.fSeasonal };
+      const pillMap = { all: t.fAll, zone: t.fZone, active: t.fActive, done: t.fDone, dungeon: t.fDungeon, class: t.fClass, seasonal: t.fSeasonal };
       document.querySelectorAll("#questFilterPills .filter-pill").forEach((b) => {
         if (pillMap[b.dataset.filter]) b.textContent = pillMap[b.dataset.filter];
       });
