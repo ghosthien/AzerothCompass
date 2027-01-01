@@ -1144,11 +1144,212 @@
     };
 
     // --- Capa de Servicios: Reparar/Vender (yunque/forjita), Instructores de clase y profesion ---
+    // Todos los puntos de reparacion verificados para WoW: Forever (herreros, armeros, mercaderes de armas/armaduras e intendentes con reparacion)
+    const REPAIR_NODES = [
+      // === Durotar (1411) ===
+      { mapId: 1411, x: 0.405, y: 0.679, kind: "repair", faction: "H", name: "Valle de los Retos", detail: "Armas y armaduras / Reparar (Kzan Thornslash / Rarc +1)" },
+      { mapId: 1411, x: 0.525, y: 0.409, kind: "repair", faction: "H", name: "Forja de Cerrotajo", detail: "Armas y armaduras / Reparar (Wuark / Uhgar +2)" },
+      { mapId: 1411, x: 0.565, y: 0.731, kind: "repair", faction: "H", name: "Poblado Sen'jin", detail: "Mercader de armas / Reparar (Trayexir)" },
+      // === Mulgore (1412) ===
+      { mapId: 1412, x: 0.439, y: 0.778, kind: "repair", faction: "H", name: "Campamento Narache", detail: "Armas y armaduras / Reparar (Marjak Keenblade / Varia Hardhide +1)" },
+      { mapId: 1412, x: 0.452, y: 0.621, kind: "repair", faction: "H", name: "Poblado Pezuña de Sangre", detail: "Armas y armaduras / Reparar (Kennah Hawkseye / Mahnott Roughwound +2)" },
+      // === Los Baldíos / The Barrens (1413) ===
+      { mapId: 1413, x: 0.418, y: 0.387, kind: "repair", faction: "AH", name: "Mercaderes de Los Baldíos", detail: "Armaduras / Reparar (Pizznukle / Kiknikle)" },
+      { mapId: 1413, x: 0.438, y: 0.122, kind: "repair", faction: "H", name: "Fuerte Mor'shan", detail: "Armas y armaduras / Reparar (Vrang Wildgore)" },
+      { mapId: 1413, x: 0.451, y: 0.590, kind: "repair", faction: "H", name: "Campamento Taurajo", detail: "Armaduras / Reparar (Sanuye Runetotem)" },
+      { mapId: 1413, x: 0.511, y: 0.296, kind: "repair", faction: "H", name: "El Cruce", detail: "Herrería y armas / Reparar (Gor'mak / Uthrok +4)" },
+      { mapId: 1413, x: 0.621, y: 0.382, kind: "repair", faction: "AH", name: "Trinquete", detail: "Armas y armaduras / Reparar (Lizzarik / Ironzar +2)" },
+      { mapId: 1413, x: 0.634, y: 0.588, kind: "repair", faction: "A", name: "Fuerte del Norte", detail: "Intendente / Reparar (Bryanna Embreeze)" },
+      { mapId: 1413, x: 0.650, y: 0.346, kind: "repair", faction: "H", name: "Fuerte Lanza Negra", detail: "Intendente / Reparar (Creeg Bothunk)" },
+      // === Montañas de Alterac / Alterac Mountains (1416) ===
+      { mapId: 1416, x: 0.146, y: 0.703, kind: "repair", faction: "A", name: "Dalaran", detail: "Armas y armaduras / Reparar (Abra Cadabra / Bragund Brightlink +8)" },
+      { mapId: 1416, x: 0.395, y: 0.817, kind: "repair", faction: "A", name: "Intendente Pico Tormenta", detail: "Reparar y vender (Thanthaldis Snowgleam)" },
+      { mapId: 1416, x: 0.628, y: 0.593, kind: "repair", faction: "H", name: "Intendente Lobo Gélido", detail: "Reparar y vender (Jekyll Flandring)" },
+      // === Tierras Altas de Arathi / Arathi Highlands (1417) ===
+      { mapId: 1417, x: 0.460, y: 0.477, kind: "repair", faction: "A", name: "Refugio de la Zaga", detail: "Mercader de armas / Reparar (Jannos Ironwill)" },
+      { mapId: 1417, x: 0.725, y: 0.334, kind: "repair", faction: "H", name: "Sentencia", detail: "Arcos y armas / Reparar (Mu'uta)" },
+      // === Tierras Inhóspitas / Badlands (1418) ===
+      { mapId: 1418, x: 0.029, y: 0.472, kind: "repair", faction: "H", name: "Kargath", detail: "Armas y armaduras / Reparar (Sranda)" },
+      { mapId: 1418, x: 0.425, y: 0.525, kind: "repair", faction: "AH", name: "Puesto de Jazzrik", detail: "Herrería / Reparar (Jazzrik)" },
+      // === Las Tierras Devastadas / Blasted Lands (1419) ===
+      { mapId: 1419, x: 0.661, y: 0.172, kind: "repair", faction: "A", name: "Castillo de Nethergarde", detail: "Armaduras / Reparar (Strumner Flintheel)" },
+      // === Claros de Tirisfal / Tirisfal Glades (1420) ===
+      { mapId: 1420, x: 0.212, y: 0.457, kind: "repair", faction: "H", name: "Angus Hammerhand", detail: "Herrería / Reparar" },
+      { mapId: 1420, x: 0.324, y: 0.661, kind: "repair", faction: "H", name: "Camposanto", detail: "Armas y armaduras / Reparar (Blacksmith Rand / Harold Raims +1)" },
+      { mapId: 1420, x: 0.526, y: 0.558, kind: "repair", faction: "H", name: "Camino a Rémol (Oeste)", detail: "Armaduras / Reparar (Constance Brisboise)" },
+      { mapId: 1420, x: 0.602, y: 0.531, kind: "repair", faction: "H", name: "Forja de Rémol", detail: "Armas y armaduras / Reparar (Oliver Dwor / Abe Winters +1)" },
+      { mapId: 1420, x: 0.833, y: 0.681, kind: "repair", faction: "AH", name: "El Baluarte", detail: "Intendente / Reparar (Argent Quartermaster Hasana)" },
+      // === Bosque de Argénteos / Silverpine Forest (1421) ===
+      { mapId: 1421, x: 0.444, y: 0.398, kind: "repair", faction: "H", name: "El Sepulcro", detail: "Armas y armaduras / Reparar (Sebastian Meloche / Alexandre Lefevre +2)" },
+      { mapId: 1421, x: 0.439, y: 0.846, kind: "repair", faction: "AH", name: "Wallace el Ciego", detail: "Armero / Reparar (Wallace the Blind)" },
+      { mapId: 1421, x: 0.456, y: 0.728, kind: "repair", faction: "A", name: "Aldea Piroleña", detail: "Reparar y vender (Pyrewood Armorer +2)" },
+      // === Tierras de la Peste del Oeste / Western Plaguelands (1422) ===
+      { mapId: 1422, x: 0.428, y: 0.837, kind: "repair", faction: "AH", name: "Campamento del Orvallo", detail: "Reparar y vender (Argent Quartermaster Lightspark / Leonard Porter)" },
+      { mapId: 1422, x: 0.681, y: 0.776, kind: "repair", faction: "AH", name: "Bastión de la Plaga", detail: "Reparar y vender (Magnus Frostwake)" },
+      // === Tierras de la Peste del Este / Eastern Plaguelands (1423) ===
+      { mapId: 1423, x: 0.712, y: 0.499, kind: "repair", faction: "AH", name: "Capilla de la Esperanza de la Luz", detail: "Reparar y vender (Craftsman Wilhelm)" },
+      // === Laderas de Trabalomas / Hillsbrad Foothills (1424) ===
+      { mapId: 1424, x: 0.604, y: 0.262, kind: "repair", faction: "H", name: "Molino Tarren", detail: "Armero / Reparar (Ott)" },
+      { mapId: 1424, x: 0.512, y: 0.570, kind: "repair", faction: "A", name: "Costasur", detail: "Armaduras / Reparar (Robert Aebischer)" },
+      { mapId: 1424, x: 0.554, y: 0.347, kind: "repair", faction: "AH", name: "Zixil (Ambulante)", detail: "Mercader ambulante / Reparar (Zixil)" },
+      { mapId: 1424, x: 0.801, y: 0.389, kind: "repair", faction: "AH", name: "Kris Legace", detail: "Mercader / Reparar (Kris Legace)" },
+      // === Tierras del Interior / The Hinterlands (1425) ===
+      { mapId: 1425, x: 0.134, y: 0.441, kind: "repair", faction: "A", name: "Pico Nidal", detail: "Herrería / Reparar (Harggan)" },
+      { mapId: 1425, x: 0.614, y: 0.345, kind: "repair", faction: "AH", name: "Intendente Alandra", detail: "Reparar y vender (Quartermaster Alandra)" },
+      { mapId: 1425, x: 0.772, y: 0.801, kind: "repair", faction: "H", name: "Poblado Sañadiente", detail: "Herrería / Reparar (Smith Slagtree)" },
+      // === Dun Morogh (1426) ===
+      { mapId: 1426, x: 0.287, y: 0.673, kind: "repair", faction: "A", name: "Anvilmar", detail: "Armas y armaduras / Reparar (Rybrad Coldbank / Durnan Furcutter +1)" },
+      { mapId: 1426, x: 0.301, y: 0.453, kind: "repair", faction: "A", name: "Aldea Brewnall", detail: "Armaduras / Reparar (Burdrak Harglhelm)" },
+      { mapId: 1426, x: 0.452, y: 0.518, kind: "repair", faction: "A", name: "Kharanos", detail: "Herrería y armas / Reparar (Boran Ironclink / Grawn Thromwyn +2)" },
+      { mapId: 1426, x: 0.629, y: 0.499, kind: "repair", faction: "A", name: "Granja de Semperámbar", detail: "Armero / Reparar (Turuk Amberstill)" },
+      { mapId: 1426, x: 0.690, y: 0.559, kind: "repair", faction: "A", name: "Cantera de Gol'Bolar", detail: "Armero / Reparar (Frast Dokner)" },
+      // === La Garganta de Fuego / Searing Gorge (1427) ===
+      { mapId: 1427, x: 0.388, y: 0.285, kind: "repair", faction: "AH", name: "Puesto del Torio", detail: "Herrería / Reparar (Master Smith Burninate)" },
+      { mapId: 1427, x: 0.415, y: 0.750, kind: "repair", faction: "A", name: "Graw Piedrangular", detail: "Armaduras / Reparar (Graw Cornerstone)" },
+      // === Las Estepas Ardientes / Burning Steppes (1428) ===
+      { mapId: 1428, x: 0.661, y: 0.220, kind: "repair", faction: "AH", name: "Peñasco Llamarada", detail: "Reparar y vender (Yuka Screwspigot)" },
+      { mapId: 1428, x: 0.852, y: 0.684, kind: "repair", faction: "A", name: "Vigilia de Morgan", detail: "Armero / Reparar (Felder Stover)" },
+      // === Bosque de Elwynn / Elwynn Forest (1429) ===
+      { mapId: 1429, x: 0.253, y: 0.740, kind: "repair", faction: "A", name: "Cuartel Oeste", detail: "Armas y armaduras / Reparar (Quartermaster Hicks / Hudson +1)" },
+      { mapId: 1429, x: 0.417, y: 0.659, kind: "repair", faction: "A", name: "Forja de Villadorada", detail: "Armas y armaduras / Reparar (Corina Steele / Andrew Krighton +2)" },
+      { mapId: 1429, x: 0.475, y: 0.416, kind: "repair", faction: "A", name: "Abadía de Villanorte", detail: "Armas y armaduras / Reparar (Janos Hammerknuckle / Godric Rothgar +1)" },
+      { mapId: 1429, x: 0.647, y: 0.695, kind: "repair", faction: "A", name: "Morley Eberlein", detail: "Armaduras / Reparar" },
+      { mapId: 1429, x: 0.833, y: 0.661, kind: "repair", faction: "A", name: "Aserradero de la Vega del Este", detail: "Arcos y armas / Reparar (Rallic Finn)" },
+      // === Paso de la Muerte / Deadwind Pass (1430) ===
+      { mapId: 1430, x: 0.485, y: 0.780, kind: "repair", faction: "AH", name: "Yunque Embrujado (Karazhan)", detail: "Reparar y vender (Haunted Anvil)" },
+      // === Bosque del Ocaso / Duskwood (1431) ===
+      { mapId: 1431, x: 0.462, y: 0.494, kind: "repair", faction: "AH", name: "Intendente Falinar", detail: "Reparar y vender (Quartermaster Falinar)" },
+      { mapId: 1431, x: 0.736, y: 0.483, kind: "repair", faction: "A", name: "Villa Oscura", detail: "Armas y armaduras / Reparar (Gavin Gnarltree / Morg Gnarltree +1)" },
+      // === Loch Modan (1432) ===
+      { mapId: 1432, x: 0.241, y: 0.182, kind: "repair", faction: "A", name: "Puesto de Algaz", detail: "Armaduras / Reparar (Gothor Brumn)" },
+      { mapId: 1432, x: 0.349, y: 0.450, kind: "repair", faction: "A", name: "Thelsamar", detail: "Herrería y armas / Reparar (Morhan Coppertongue / Vrok Blunderblast)" },
+      { mapId: 1432, x: 0.429, y: 0.099, kind: "repair", faction: "A", name: "Presa de las Tres Cabezas", detail: "Mercader de armas / Reparar (Nillen Andemar)" },
+      { mapId: 1432, x: 0.648, y: 0.660, kind: "repair", faction: "A", name: "Aldren Cordon", detail: "Armaduras / Reparar" },
+      { mapId: 1432, x: 0.829, y: 0.635, kind: "repair", faction: "A", name: "Cabaña del Errante", detail: "Armas y armaduras / Reparar (Kat Sampson / Cliff Hadin +1)" },
+      // === Montañas Crestagrana / Redridge Mountains (1433) ===
+      { mapId: 1433, x: 0.103, y: 0.747, kind: "repair", faction: "A", name: "Forja Oeste Crestagrana", detail: "Herrería / Reparar (Stondry Darkhammer)" },
+      { mapId: 1433, x: 0.188, y: 0.413, kind: "repair", faction: "A", name: "Villa del Lago (Oeste)", detail: "Armas de fuego / Reparar (Henry Chapal)" },
+      { mapId: 1433, x: 0.244, y: 0.462, kind: "repair", faction: "A", name: "Villa del Lago", detail: "Armas y armaduras / Reparar (Kara Adams / Dorin Songblade +1)" },
+      { mapId: 1433, x: 0.832, y: 0.710, kind: "repair", faction: "A", name: "Bernard Brubaker", detail: "Armaduras / Reparar" },
+      // === Vega de Tuercespina / Stranglethorn Vale (1434) ===
+      { mapId: 1434, x: 0.151, y: 0.158, kind: "repair", faction: "AH", name: "Isla Yojamba", detail: "Reparar y vender (Rin'wosho the Trader / Zalgo)" },
+      { mapId: 1434, x: 0.284, y: 0.757, kind: "repair", faction: "AH", name: "Forja Bahía del Botín", detail: "Herrería y armas / Reparar (Jutak / Kizz Bluntstrike +7)" },
+      { mapId: 1434, x: 0.322, y: 0.284, kind: "repair", faction: "H", name: "Campamento Grom'gol", detail: "Armas y armaduras / Reparar (Vharr / Krakk +1)" },
+      { mapId: 1434, x: 0.357, y: 0.107, kind: "repair", faction: "AH", name: "Expedición de Nesingwary", detail: "Mercader de armas / Reparar (Jaquilina Dramet)" },
+      // === Pantano de las Penas / Swamp of Sorrows (1435) ===
+      { mapId: 1435, x: 0.453, y: 0.510, kind: "repair", faction: "H", name: "Rocal", detail: "Herrería y armas / Reparar (Gharash / Hartash +2)" },
+      // === Páramos de Poniente / Westfall (1436) ===
+      { mapId: 1436, x: 0.435, y: 0.668, kind: "repair", faction: "AH", name: "Arroyo de la Luna", detail: "Reparar y vender (Defias Profiteer)" },
+      { mapId: 1436, x: 0.577, y: 0.539, kind: "repair", faction: "A", name: "Colina del Centinela", detail: "Arcos y armas / Reparar (William MacGregor)" },
+      // === Los Humedales / Wetlands (1437) ===
+      { mapId: 1437, x: 0.108, y: 0.586, kind: "repair", faction: "A", name: "Puerto de Menethil", detail: "Armas y armaduras / Reparar (Brak Durnad / Murndan Derth +4)" },
+      { mapId: 1437, x: 0.256, y: 0.258, kind: "repair", faction: "A", name: "Campamento de Wenna", detail: "Reparar y vender (Wenna Silkbeard)" },
+      // === Teldrassil (1438) ===
+      { mapId: 1438, x: 0.562, y: 0.594, kind: "repair", faction: "A", name: "Dolanaar", detail: "Armas y armaduras / Reparar (Shalomon / Meri Ironweave +1)" },
+      { mapId: 1438, x: 0.590, y: 0.403, kind: "repair", faction: "A", name: "Cañada Umbría", detail: "Armas y armaduras / Reparar (Andiss / Khardan Proudblade +3)" },
+      // === Costa Oscura / Darkshore (1439) ===
+      { mapId: 1439, x: 0.374, y: 0.410, kind: "repair", faction: "A", name: "Auberdine", detail: "Herrería y armas / Reparar (Elisa Steelhand / Naram Longclaw +2)" },
+      // === Vallefresno / Ashenvale (1440) ===
+      { mapId: 1440, x: 0.349, y: 0.505, kind: "repair", faction: "A", name: "Astranaar", detail: "Armas y armaduras / Reparar (Xai'ander / Tandaan Lightmane +1)" },
+      { mapId: 1440, x: 0.503, y: 0.673, kind: "repair", faction: "A", name: "Refugio Brisa de Plata", detail: "Arcos y armas / Reparar (Bhaldaran Ravenshade)" },
+      { mapId: 1440, x: 0.735, y: 0.603, kind: "repair", faction: "H", name: "Puesto del Hachazo", detail: "Armaduras / Reparar (Burkrum)" },
+      { mapId: 1440, x: 0.895, y: 0.405, kind: "repair", faction: "AH", name: "Intendente Kyleen", detail: "Reparar y vender (Quartermaster Kyleen)" },
+      // === Las Mil Agujas / Thousand Needles (1441) ===
+      { mapId: 1441, x: 0.449, y: 0.507, kind: "repair", faction: "H", name: "Poblado Viento Libre", detail: "Arcos y armas / Reparar (Starn)" },
+      { mapId: 1441, x: 0.804, y: 0.770, kind: "repair", faction: "AH", name: "Circuito del Espejismo", detail: "Armas de fuego / Reparar (Synge)" },
+      // === Sierra Espolón / Stonetalon Mountains (1442) ===
+      { mapId: 1442, x: 0.356, y: 0.073, kind: "repair", faction: "A", name: "Cima del Espolón", detail: "Armaduras / Reparar (Illyanie)" },
+      { mapId: 1442, x: 0.454, y: 0.591, kind: "repair", faction: "H", name: "Refugio Roca del Sol", detail: "Arcos y armas / Reparar (Borand)" },
+      { mapId: 1442, x: 0.582, y: 0.517, kind: "repair", faction: "AH", name: "Veenix (Ventura y Cía.)", detail: "Reparar y vender (Veenix)" },
+      { mapId: 1442, x: 0.627, y: 0.402, kind: "repair", faction: "AH", name: "Nizzik (Ventura y Cía.)", detail: "Armaduras / Reparar (Nizzik)" },
+      // === Desolace (1443) ===
+      { mapId: 1443, x: 0.258, y: 0.710, kind: "repair", faction: "H", name: "Poblado Cazasombras", detail: "Mercader de armas / Reparar (Hae'Wilani)" },
+      { mapId: 1443, x: 0.556, y: 0.565, kind: "repair", faction: "H", name: "Puesto del Caminante Fantasma", detail: "Mercader de armas / Reparar (Muuran)" },
+      { mapId: 1443, x: 0.679, y: 0.083, kind: "repair", faction: "A", name: "Punta de Nijel", detail: "Armaduras / Reparar (Maxton Strang)" },
+      // === Feralas (1444) ===
+      { mapId: 1444, x: 0.307, y: 0.429, kind: "repair", faction: "A", name: "Bastión Plumaluna", detail: "Armaduras / Reparar (Pratt McGrubben / Dulciea Frostmoon)" },
+      { mapId: 1444, x: 0.485, y: 0.125, kind: "repair", faction: "AH", name: "Intendente Valdane", detail: "Reparar y vender (Quartermaster Valdane)" },
+      { mapId: 1444, x: 0.748, y: 0.441, kind: "repair", faction: "H", name: "Campamento Mojache", detail: "Armas y armaduras / Reparar (Worb Strongstitch / Cawind Trueaim)" },
+      { mapId: 1444, x: 0.893, y: 0.459, kind: "repair", faction: "A", name: "Thalanaar", detail: "Armaduras / Reparar (Rendow)" },
+      // === Marjal Revolcafango / Dustwallow Marsh (1445) ===
+      { mapId: 1445, x: 0.360, y: 0.309, kind: "repair", faction: "H", name: "Poblado Murohelecho", detail: "Armas y armaduras / Reparar (Zulrg / Krak +1)" },
+      { mapId: 1445, x: 0.664, y: 0.492, kind: "repair", faction: "A", name: "Isla Theramore", detail: "Armas y armaduras / Reparar (Marie Holdston / Hans Weston +3)" },
+      // === Tanaris (1446) ===
+      { mapId: 1446, x: 0.510, y: 0.280, kind: "repair", faction: "AH", name: "Forja de Gadgetzan", detail: "Herrería y armas / Reparar (Krinkle Goodsteel / Blizrik Buckshot +1)" },
+      // === Azshara (1447) ===
+      { mapId: 1447, x: 0.120, y: 0.784, kind: "repair", faction: "A", name: "Punta Talrendis", detail: "Arcos y armas / Reparar (Brinna Valanaar)" },
+      { mapId: 1447, x: 0.222, y: 0.511, kind: "repair", faction: "H", name: "Valormok", detail: "Armero / Reparar (Gruul Darkblade)" },
+      // === Frondavil / Felwood (1448) ===
+      { mapId: 1448, x: 0.348, y: 0.532, kind: "repair", faction: "H", name: "Puesto del Veneno", detail: "Mercader de armas / Reparar (Altsoba Ragetotem)" },
+      { mapId: 1448, x: 0.624, y: 0.258, kind: "repair", faction: "A", name: "Claro Ramaespolón", detail: "Mercader de armas / Reparar (Mylini Frostmoon)" },
+      // === Cráter de Un'Goro / Un'Goro Crater (1449) ===
+      { mapId: 1449, x: 0.441, y: 0.072, kind: "repair", faction: "AH", name: "Refugio de Marshal", detail: "Mercader de armas / Reparar (Gibbert)" },
+      // === Claro de la Luna / Moonglade (1450) ===
+      { mapId: 1450, x: 0.523, y: 0.425, kind: "repair", faction: "AH", name: "Amparo de la Noche (Sur)", detail: "Armero / Reparar (Meliri / Narianna)" },
+      { mapId: 1450, x: 0.520, y: 0.329, kind: "repair", faction: "AH", name: "Amparo de la Noche (Norte)", detail: "Reparar y vender (Geenia Sunshadow)" },
+      { mapId: 1450, x: 0.566, y: 0.299, kind: "repair", faction: "AH", name: "Amparo de la Noche (Este)", detail: "Armaduras / Reparar (Kharedon)" },
+      // === Silithus (1451) ===
+      { mapId: 1451, x: 0.512, y: 0.389, kind: "repair", faction: "AH", name: "Fuerte Cenarion", detail: "Herrería / Reparar (Vargus)" },
+      // === Cuna del Invierno / Winterspring (1452) ===
+      { mapId: 1452, x: 0.530, y: 0.403, kind: "repair", faction: "AH", name: "Intendente Nelanna", detail: "Intendente / Reparar (Nelanna Keeneye)" },
+      { mapId: 1452, x: 0.617, y: 0.379, kind: "repair", faction: "AH", name: "Vista Eterna", detail: "Armas y armaduras / Reparar (Nixxrak / Wixxrak +1)" },
+      // === Ventormenta / Stormwind City (1453) ===
+      { mapId: 1453, x: 0.516, y: 0.569, kind: "repair", faction: "A", name: "Plaza de la Catedral", detail: "Armas y armaduras / Reparar (Gregory Ardus / Theresa Moulaine +1)" },
+      { mapId: 1453, x: 0.527, y: 0.798, kind: "repair", faction: "A", name: "Barrio de los Magos", detail: "Armaduras y varitas / Reparar (Wynne Larson / Ardwyn Cailen +3)" },
+      { mapId: 1453, x: 0.612, y: 0.680, kind: "repair", faction: "A", name: "Distrito de Mercaderes", detail: "Armas y armaduras / Reparar (Frederick Stover / Aldric Moore +6)" },
+      { mapId: 1453, x: 0.615, y: 0.360, kind: "repair", faction: "A", name: "Forja Distrito de los Enanos", detail: "Herrería y armas / Reparar (Kaita Deepforge / Kathrum Axehand +1)" },
+      { mapId: 1453, x: 0.743, y: 0.601, kind: "repair", faction: "A", name: "Casco Antiguo", detail: "Armas y armaduras / Reparar (Bryan Cross / Osric Strang +6)" },
+      // === Orgrimmar (1454) ===
+      { mapId: 1454, x: 0.297, y: 0.742, kind: "repair", faction: "H", name: "Valle de los Espíritus", detail: "Bastones / Reparar (Ukra'nor)" },
+      { mapId: 1454, x: 0.445, y: 0.685, kind: "repair", faction: "H", name: "Armería Valle de la Fuerza", detail: "Mercader de armas / Reparar (Urtharo / Sergeant Ba'sha)" },
+      { mapId: 1454, x: 0.447, y: 0.508, kind: "repair", faction: "H", name: "Circo de las Sombras", detail: "Armas y varitas / Reparar (Katis / Kareth +1)" },
+      { mapId: 1454, x: 0.521, y: 0.621, kind: "repair", faction: "H", name: "Kaja (Valle de la Fuerza)", detail: "Armas de fuego / Reparar" },
+      { mapId: 1454, x: 0.562, y: 0.732, kind: "repair", faction: "H", name: "Armaduras Valle de la Fuerza", detail: "Armaduras / Reparar (Sana / Morgum +1)" },
+      { mapId: 1454, x: 0.628, y: 0.476, kind: "repair", faction: "H", name: "La Calle Mayor", detail: "Armaduras / Reparar (Tor'phan / Handor)" },
+      { mapId: 1454, x: 0.733, y: 0.422, kind: "repair", faction: "H", name: "Kiro (Calle Mayor)", detail: "Reparar y vender" },
+      { mapId: 1454, x: 0.821, y: 0.208, kind: "repair", faction: "H", name: "Forja Valle del Honor", detail: "Herrería y armas / Reparar (Galthuk / Tumi +3)" },
+      // === Forjaz / Ironforge (1455) ===
+      { mapId: 1455, x: 0.229, y: 0.159, kind: "repair", faction: "A", name: "Distrito de los Magos", detail: "Armas y varitas / Reparar (Bingus / Harick Boulderdrum)" },
+      { mapId: 1455, x: 0.336, y: 0.609, kind: "repair", faction: "A", name: "La Sala Común", detail: "Armas y armaduras / Reparar (Bromiir Ormsen / Dolman Steelfury +3)" },
+      { mapId: 1455, x: 0.406, y: 0.060, kind: "repair", faction: "A", name: "Sala Mística", detail: "Armas y armaduras / Reparar (Ingrys Stonebrow / Hjoldir Stoneblade +1)" },
+      { mapId: 1455, x: 0.517, y: 0.428, kind: "repair", faction: "A", name: "La Gran Forja", detail: "Herrería y yunque / Reparar (Thurgrum Deepforge)" },
+      { mapId: 1455, x: 0.589, y: 0.883, kind: "repair", faction: "A", name: "Sala de Armas", detail: "Armas y armaduras / Reparar (Dolkin Craghelm / Thalgus Thunderfist +5)" },
+      { mapId: 1455, x: 0.720, y: 0.660, kind: "repair", faction: "A", name: "Sala de los Exploradores", detail: "Arcos y armas de fuego / Reparar (Skolmin / Bretta Goldfury)" },
+      // === Cima del Trueno / Thunder Bluff (1456) ===
+      { mapId: 1456, x: 0.489, y: 0.572, kind: "repair", faction: "H", name: "Forja y Alto de los Cazadores", detail: "Herrería y armas / Reparar (Taur Stonehoof / Jyn Stonehoof +9)" },
+      { mapId: 1456, x: 0.451, y: 0.454, kind: "repair", faction: "H", name: "Alto Inferior", detail: "Armas y armaduras / Reparar (Grod / Fela +3)" },
+      // === Darnassus (1457) ===
+      { mapId: 1457, x: 0.569, y: 0.763, kind: "repair", faction: "A", name: "Caynrus (Escudos)", detail: "Escudos / Reparar" },
+      { mapId: 1457, x: 0.590, y: 0.454, kind: "repair", faction: "A", name: "Bancal de los Artesanos", detail: "Armas y armaduras / Reparar (Ariyell Skyshadow / Cylania)" },
+      { mapId: 1457, x: 0.641, y: 0.632, kind: "repair", faction: "A", name: "Bancal del Guerrero", detail: "Armas y arcos / Reparar (Landria / Kieran)" },
+      // === Entrañas / Undercity (1458) ===
+      { mapId: 1458, x: 0.607, y: 0.352, kind: "repair", faction: "H", name: "Forja Barrio de la Guerra", detail: "Herrería y armas / Reparar (Samuel Van Brunt / Geoffrey Hartwell +10)" },
+      { mapId: 1458, x: 0.701, y: 0.282, kind: "repair", faction: "H", name: "Barrio de la Magia", detail: "Bastones, varitas y tela / Reparar (Sydney Upton / Zane Bradford +2)" },
+      { mapId: 1458, x: 0.703, y: 0.582, kind: "repair", faction: "H", name: "Barrio de los Pícaros (Sur)", detail: "Armaduras / Reparar (Gillian Moore)" },
+      { mapId: 1458, x: 0.773, y: 0.495, kind: "repair", faction: "H", name: "Barrio de los Pícaros (Este)", detail: "Mercader de armas / Reparar (Charles Seaton / Nathaniel Steenwick)" },
+      // === Valle de Alterac / Alterac Valley (1459) ===
+      { mapId: 1459, x: 0.438, y: 0.169, kind: "repair", faction: "A", name: "Base Pico Tormenta", detail: "Herrería / Reparar (Lana Thunderbrew / Gaelden Hammersmith)" },
+      { mapId: 1459, x: 0.495, y: 0.825, kind: "repair", faction: "H", name: "Base Lobo Gélido", detail: "Herrería / Reparar (Grunnda Wolfheart / Grelkor)" },
+      // === Monte Hyjal / Mount Hyjal (2482 - WoW: Forever) ===
+      { mapId: 2482, x: 0.137, y: 0.525, kind: "repair", faction: "H", name: "Campamento Horda (Hyjal)", detail: "Reparar y vender (Chagrak Hammerstrike)" },
+      { mapId: 2482, x: 0.158, y: 0.507, kind: "repair", faction: "A", name: "Campamento Alianza (Hyjal)", detail: "Reparar y vender (Trigg Ironhand)" },
+      { mapId: 2482, x: 0.700, y: 0.492, kind: "repair", faction: "AH", name: "Nordrassil (Hyjal)", detail: "Herrería / Reparar (Toron Rockhoof / Aisarra Nightmeadow)" },
+      // === Isla de Zephras / Zephras Isle (2521 - WoW: Forever) ===
+      { mapId: 2521, x: 0.433, y: 0.238, kind: "repair", faction: "AH", name: "Isla de Zephras (Norte)", detail: "Armas y armaduras / Reparar (Fevrath Skyhammer / Destin Thriceforged +2)" },
+      { mapId: 2521, x: 0.448, y: 0.454, kind: "repair", faction: "AH", name: "Isla de Zephras (Centro)", detail: "Herrería y armas / Reparar (Aedi Thriceforged / Tephri Thriceforged +2)" },
+      { mapId: 2521, x: 0.538, y: 0.813, kind: "repair", faction: "AH", name: "Isla de Zephras (Puerto Sur)", detail: "Reparar y vender (Genn Fairweather)" },
+      { mapId: 2521, x: 0.600, y: 0.762, kind: "repair", faction: "AH", name: "Isla de Zephras (Artesanos)", detail: "Armas y armaduras / Reparar (Railee Thriceforged / Elaria Anvilwind +4)" },
+      { mapId: 2521, x: 0.655, y: 0.803, kind: "repair", faction: "AH", name: "Isla de Zephras (Forja Este)", detail: "Herrería / Reparar (Daeann Steelwind)" },
+      // === Clarofluvial / Riverglades (2548 - WoW: Forever) ===
+      { mapId: 2548, x: 0.599, y: 0.460, kind: "repair", faction: "H", name: "Clarofluvial (Horda)", detail: "Armas y armaduras / Reparar (Kreza Darkthorn)" },
+      { mapId: 2548, x: 0.643, y: 0.820, kind: "repair", faction: "A", name: "Clarofluvial (Alianza)", detail: "Armas y armaduras / Reparar (Paige Armstrong)" },
+      { mapId: 2548, x: 0.672, y: 0.217, kind: "repair", faction: "H", name: "Clarofluvial (Norte)", detail: "Reparar y vender (Hamur)" },
+      { mapId: 2548, x: 0.782, y: 0.528, kind: "repair", faction: "AH", name: "Clarofluvial (Neutral)", detail: "Herrería y armas / Reparar (Mika Darby / Fizzix Boomshot)" }
+    ];
+
     const SERVICE_NODES = [
+      ...REPAIR_NODES,
       // === ORGRIMMAR (1454) ===
-      { mapId: 1454, x: 0.464, y: 0.775, kind: "repair", name: "Armería Valle de la Fuerza", detail: "Reparar y vender" },
-      { mapId: 1454, x: 0.594, y: 0.514, kind: "repair", name: "Armaduras La Calle Mayor", detail: "Reparar y vender" },
-      { mapId: 1454, x: 0.810, y: 0.228, kind: "repair", name: "Forja Valle del Honor", detail: "Reparar, vender y yunque" },
       { mapId: 1454, x: 0.798, y: 0.312, kind: "class", classFile: "WARRIOR", name: "Instructor de Guerrero", detail: "Salón de los Valientes (Grezz / Sorek)" },
       { mapId: 1454, x: 0.661, y: 0.189, kind: "class", classFile: "HUNTER", name: "Instructor de Cazador", detail: "Valle del Honor (Ormak)" },
       { mapId: 1454, x: 0.387, y: 0.359, kind: "class", classFile: "SHAMAN", name: "Instructor de Chamán", detail: "Valle de la Sabiduría (Sagorne)" },
@@ -1169,9 +1370,6 @@
       { mapId: 1454, x: 0.343, y: 0.844, kind: "prof", name: "Primeros auxilios", detail: "Arnok (Valle de los Espíritus)" },
 
       // === DUROTAR (1411) ===
-      { mapId: 1411, x: 0.520, y: 0.407, kind: "repair", name: "Forja de Cerrotajo", detail: "Reparar y vender (Wuark / Ghrawt)" },
-      { mapId: 1411, x: 0.565, y: 0.731, kind: "repair", name: "Poblado Sen'jin", detail: "Reparar y vender (Trayexyr)" },
-      { mapId: 1411, x: 0.426, y: 0.674, kind: "repair", name: "Valle de los Retos", detail: "Reparar y vender" },
       { mapId: 1411, x: 0.542, y: 0.425, kind: "class", classFile: "WARRIOR", name: "Instructor de Guerrero", detail: "Tarshaw (Cerrotajo)" },
       { mapId: 1411, x: 0.544, y: 0.426, kind: "class", classFile: "SHAMAN", name: "Instructor de Chamán", detail: "Swart (Cerrotajo)" },
       { mapId: 1411, x: 0.519, y: 0.435, kind: "class", classFile: "HUNTER", name: "Instructor de Cazador", detail: "Thotar (Cerrotajo)" },
@@ -1181,16 +1379,11 @@
       { mapId: 1411, x: 0.512, y: 0.425, kind: "prof", name: "Cocina", detail: "Cerrotajo" },
 
       // === LOS BALDIOS (1413) ===
-      { mapId: 1413, x: 0.514, y: 0.295, kind: "repair", name: "Mercaderes de El Cruce", detail: "Reparar y vender" },
-      { mapId: 1413, x: 0.628, y: 0.378, kind: "repair", name: "Forja de Trinquete", detail: "Reparar y vender (Ironzar / Grazlix)" },
-      { mapId: 1413, x: 0.448, y: 0.589, kind: "repair", name: "Campamento Taurajo", detail: "Reparar y vender (Sanuye)" },
       { mapId: 1413, x: 0.511, y: 0.292, kind: "prof", name: "Alquimia", detail: "El Cruce" },
       { mapId: 1413, x: 0.625, y: 0.362, kind: "prof", name: "Ingeniería y Herrería", detail: "Trinquete" },
       { mapId: 1413, x: 0.451, y: 0.578, kind: "prof", name: "Cocina y Primeros auxilios", detail: "Campamento Taurajo" },
 
       // === MULGORE (1412) & CIMA DEL TRUENO (1456) ===
-      { mapId: 1412, x: 0.464, y: 0.585, kind: "repair", name: "Poblado Pezuña de Sangre", detail: "Reparar y vender" },
-      { mapId: 1456, x: 0.390, y: 0.560, kind: "repair", name: "Forja de Cima del Trueno", detail: "Reparar, vender y yunque" },
       { mapId: 1456, x: 0.575, y: 0.872, kind: "class", classFile: "WARRIOR", name: "Instructor de Guerrero", detail: "Alto de los Cazadores" },
       { mapId: 1456, x: 0.591, y: 0.869, kind: "class", classFile: "HUNTER", name: "Instructor de Cazador", detail: "Alto de los Cazadores" },
       { mapId: 1456, x: 0.764, y: 0.276, kind: "class", classFile: "DRUID", name: "Instructor de Druida", detail: "Alto de los Ancestros" },
@@ -1200,8 +1393,6 @@
       { mapId: 1456, x: 0.296, y: 0.212, kind: "prof", name: "Primeros auxilios", detail: "Alto de los Espíritus" },
 
       // === ENTRANAS (1458), TIRISFAL (1420) & ARGENTEOS (1421) ===
-      { mapId: 1458, x: 0.610, y: 0.300, kind: "repair", name: "Forja Barrio de la Guerra", detail: "Reparar, vender y yunque" },
-      { mapId: 1458, x: 0.685, y: 0.430, kind: "repair", name: "Mercaderes Barrio del Comercio", detail: "Reparar y vender" },
       { mapId: 1458, x: 0.475, y: 0.156, kind: "class", classFile: "WARRIOR", name: "Instructor de Guerrero", detail: "Barrio de la Guerra" },
       { mapId: 1458, x: 0.844, y: 0.726, kind: "class", classFile: "ROGUE", name: "Instructor de Pícaro", detail: "Barrio de los Pícaros" },
       { mapId: 1458, x: 0.851, y: 0.100, kind: "class", classFile: "MAGE", name: "Instructor de Mago", detail: "Barrio de la Magia" },
@@ -1214,20 +1405,12 @@
       { mapId: 1458, x: 0.624, y: 0.610, kind: "prof", name: "Encantamiento", detail: "Barrio de la Magia" },
       { mapId: 1458, x: 0.734, y: 0.556, kind: "prof", name: "Primeros auxilios", detail: "Barrio de los Pícaros" },
       { mapId: 1458, x: 0.622, y: 0.446, kind: "prof", name: "Cocina", detail: "Barrio del Comercio" },
-      { mapId: 1420, x: 0.602, y: 0.524, kind: "repair", name: "Forja de Rémol", detail: "Reparar y vender" },
-      { mapId: 1421, x: 0.452, y: 0.410, kind: "repair", name: "El Sepulcro", detail: "Reparar y vender" },
 
-      // === OTROS HUBS CLAVE (Ventormenta, Forjaz, Elwynn, Tanaris, Tuercespina) ===
-      { mapId: 1453, x: 0.630, y: 0.370, kind: "repair", name: "Forja Distrito de los Enanos", detail: "Reparar, vender y yunque" },
+      // === OTROS HUBS CLAVE (Ventormenta, Forjaz) ===
       { mapId: 1453, x: 0.786, y: 0.456, kind: "class", classFile: "WARRIOR", name: "Instructor de Guerrero", detail: "Casco Antiguo" },
       { mapId: 1453, x: 0.510, y: 0.120, kind: "prof", name: "Minería y Herrería", detail: "Distrito de los Enanos" },
-      { mapId: 1455, x: 0.510, y: 0.420, kind: "repair", name: "La Gran Forja", detail: "Reparar, vender y yunque" },
       { mapId: 1455, x: 0.680, y: 0.880, kind: "class", classFile: "WARRIOR", name: "Instructor de Guerrero", detail: "Sala de Armas" },
       { mapId: 1455, x: 0.506, y: 0.428, kind: "prof", name: "Herrería y Minería", detail: "La Gran Forja" },
-      { mapId: 1429, x: 0.416, y: 0.656, kind: "repair", name: "Forja de Villadorada", detail: "Reparar y vender" },
-      { mapId: 1446, x: 0.518, y: 0.284, kind: "repair", name: "Forja de Gadgetzan", detail: "Reparar y vender" },
-      { mapId: 1434, x: 0.321, y: 0.288, kind: "repair", name: "Campamento Grom'gol", detail: "Reparar y vender" },
-      { mapId: 1434, x: 0.276, y: 0.748, kind: "repair", name: "Forja Bahía del Botín", detail: "Reparar y vender" },
 
       // === CASAS DE SUBASTAS Y BUZONES DE CORREO ===
       // Orgrimmar (1454)
@@ -1328,11 +1511,20 @@
           html: `<div class="service-pin ${cls}">${makeServiceIconSvg(n.kind)}</div>`
         });
 
-        const myClassBadge = isMyClass ? ` <span style="color:#ffd56b; font-size:0.72rem;">(Tu clase)</span>` : "";
-        const gpsBtn = `<div class="popup-btn-row"><button class="popup-btn" onclick="window.setGpsTarget(${mid}, ${n.x}, ${n.y}, '${escapeHtml(n.name).replace(/'/g, "\\'")}')">Ruta GPS</button></div>`;
+        const en = (typeof isEn === "function") && isEn();
+        const myClassBadge = isMyClass ? ` <span style="color:#ffd56b; font-size:0.72rem;">(${en ? "Your class" : "Tu clase"})</span>` : "";
+        let factionBadge = "";
+        if (n.faction === "H") {
+          factionBadge = ` <span style="display:inline-block; margin-left:4px; padding:1px 6px; border-radius:999px; font-size:0.68rem; font-weight:700; background:rgba(210,58,58,0.22); color:#ff9e9e; border:1px solid rgba(210,58,58,0.45);">${en ? "Horde" : "Horda"}</span>`;
+        } else if (n.faction === "A") {
+          factionBadge = ` <span style="display:inline-block; margin-left:4px; padding:1px 6px; border-radius:999px; font-size:0.68rem; font-weight:700; background:rgba(59,130,246,0.22); color:#93c5fd; border:1px solid rgba(59,130,246,0.45);">${en ? "Alliance" : "Alianza"}</span>`;
+        } else if (n.faction === "AH") {
+          factionBadge = ` <span style="display:inline-block; margin-left:4px; padding:1px 6px; border-radius:999px; font-size:0.68rem; font-weight:700; background:rgba(200,164,93,0.20); color:#f3d796; border:1px solid rgba(200,164,93,0.45);">Neutral</span>`;
+        }
+        const gpsBtn = `<div class="popup-btn-row"><button class="popup-btn" onclick="window.setGpsTarget(${mid}, ${n.x}, ${n.y}, '${escapeHtml(n.name).replace(/'/g, "\\'")}')">${en ? "GPS Route" : "Ruta GPS"}</button></div>`;
         const popupHtml = `
           <div>
-            <b style="color:#f3d796;">${escapeHtml(n.name)}</b>${myClassBadge}
+            <b style="color:#f3d796;">${escapeHtml(n.name)}</b>${factionBadge}${myClassBadge}
             <div style="font-size:0.76rem; color:#d7e0ec; margin-top:2px;">${escapeHtml(n.detail || "")}</div>
             <div style="font-size:0.73rem; color:#9eb0c7; margin-top:2px;">Coords: ${(n.x * 100).toFixed(1)}, ${(n.y * 100).toFixed(1)}</div>
             ${gpsBtn}
