@@ -465,41 +465,41 @@
     .transport-pin.flight-alliance { width: 22px; height: 22px; background: #1f4f9c; color: #d8ecff; border-color: #8cc2ff; }
     .transport-pin.flight-neutral { width: 22px; height: 22px; background: #4a5568; color: #f7e2b2; border-color: #e6c675; }
 
-    /* Iconos de Servicios: Reparar (forjita/yunque), Instructores de clase y profesion */
+    /* Iconos de Servicios: Reparar (forjita/yunque), Posaderos, Correo, Subastas, Instructores */
     .service-pin {
-      width: 22px; height: 22px; border-radius: 50%;
+      width: 20px; height: 20px; border-radius: 50%;
       display: grid; place-items: center;
-      border: 2px solid #ffffff;
-      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.6);
+      border: 1.8px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
     }
     .service-pin.repair {
-      width: 24px; height: 24px;
+      width: 21px; height: 21px;
       background: #b55414; color: #ffe7b8; border-color: #ffbf69;
     }
     .service-pin.class-trainer {
       background: #4b3996; color: #e8e0ff; border-color: #b7a3ff;
     }
     .service-pin.class-trainer.my-class {
-      width: 26px; height: 26px;
+      width: 23px; height: 23px;
       background: #6642cc; color: #fff4b8; border-color: #ffd56b;
-      box-shadow: 0 0 13px rgba(255, 213, 107, 0.85);
+      box-shadow: 0 0 12px rgba(255, 213, 107, 0.85);
     }
     .service-pin.prof-trainer {
       background: #177864; color: #d9fff5; border-color: #6ce3c6;
     }
     .service-pin.mailbox {
-      width: 23px; height: 23px;
+      width: 20px; height: 20px;
       background: #2c6e91; color: #fff4c4; border-color: #ffd875;
     }
     .service-pin.auction {
-      width: 25px; height: 25px;
+      width: 22px; height: 22px;
       background: #9c6a12; color: #fff6c9; border-color: #ffe07a;
-      box-shadow: 0 0 11px rgba(255, 214, 102, 0.65);
+      box-shadow: 0 0 10px rgba(255, 214, 102, 0.65);
     }
     .service-pin.innkeeper {
-      width: 24px; height: 24px;
+      width: 21px; height: 21px;
       background: #1a4b75; color: #e0f6ff; border-color: #7dd3fc;
-      box-shadow: 0 0 11px rgba(56, 189, 248, 0.72);
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.72);
     }
 
     .quest-panel {
@@ -1062,18 +1062,23 @@
 
   <div id="layersPopover" class="layers-popover ui-chrome">
     <div class="layers-title">
-      <span id="layersTitleLbl">Capas del mapa</span>
+      <span id="layersTitleLbl">Filtros del mapa</span>
       <span id="customPinCount" style="font-size:0.72rem; opacity:0.8;">0 pines</span>
+    </div>
+    <div class="layer-actions" style="margin-top:0; margin-bottom:8px;">
+      <button class="layer-mini-btn" id="btnLayersAll">Mostrar todo</button>
+      <button class="layer-mini-btn" id="btnLayersQuestsOnly">Solo misiones</button>
     </div>
     <label class="layer-row"><span id="lblActiveQuests">Misiones activas</span><input type="checkbox" id="chkActiveQuests" checked /></label>
     <label class="layer-row"><span id="lblDoneQuests">Misiones listas (?)</span><input type="checkbox" id="chkDoneQuests" checked /></label>
     <label class="layer-row"><span id="lblQuestAreas">Áreas de misión (al seleccionar)</span><input type="checkbox" id="chkQuestAreas" checked /></label>
     <label class="layer-row"><span id="lblParty">Grupo</span><input type="checkbox" id="chkParty" checked /></label>
-    <label class="layer-row"><span id="lblCustomPins">Pines propios</span><input type="checkbox" id="chkCustomPins" checked /></label>
+    <label class="layer-row"><span id="lblCustomPins">Notas / Pines propios</span><input type="checkbox" id="chkCustomPins" checked /></label>
     <label class="layer-row"><span id="lblTransport">Transporte y vuelos</span><input type="checkbox" id="chkTransport" checked /></label>
     <label class="layer-row"><span id="lblRepair">Reparar / Vender (yunque)</span><input type="checkbox" id="chkRepair" checked /></label>
     <label class="layer-row"><span id="lblInnkeeper">Posaderos (Piedra de hogar)</span><input type="checkbox" id="chkInnkeeper" checked /></label>
-    <label class="layer-row"><span id="lblMailAuction">Correo y Subastas</span><input type="checkbox" id="chkMailAuction" checked /></label>
+    <label class="layer-row"><span id="lblMailbox">Correo (buzones)</span><input type="checkbox" id="chkMailbox" checked /></label>
+    <label class="layer-row"><span id="lblAuction">Casas de Subastas</span><input type="checkbox" id="chkAuction" checked /></label>
     <label class="layer-row"><span id="lblClassTrainers">Instructores de clase</span><input type="checkbox" id="chkClassTrainers" checked /></label>
     <label class="layer-row"><span id="lblProfTrainers">Instructores de profesión</span><input type="checkbox" id="chkProfTrainers" checked /></label>
     <label class="layer-row"><span id="lblZoneLinks">Enlaces entre zonas</span><input type="checkbox" id="chkZoneLinks" checked /></label>
@@ -1115,7 +1120,16 @@
         <path d="M3.6 9h16.8M3.6 15h16.8M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"></path>
       </svg>
     </button>
-    <button class="btn" id="btnLayers" title="Capas y filtros">◫</button>
+    <button class="btn" id="btnLayers" title="Filtros y capas del mapa">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="4" y1="6" x2="20" y2="6"></line>
+        <line x1="4" y1="12" x2="20" y2="12"></line>
+        <line x1="4" y1="18" x2="20" y2="18"></line>
+        <circle cx="9" cy="6" r="2.2" fill="currentColor"></circle>
+        <circle cx="16" cy="12" r="2.2" fill="currentColor"></circle>
+        <circle cx="11" cy="18" r="2.2" fill="currentColor"></circle>
+      </svg>
+    </button>
     <button class="btn" id="btnCinema" title="Modo Cine (ocultar interfaz)">⛶</button>
     <button class="btn" id="btnTheme" title="Cambiar tema Oscuro / Pergamino">◐</button>
     <button class="btn danger-btn" id="btnCloseSession" title="Cerrar sesión en vivo">
@@ -1234,7 +1248,8 @@
     const transportLayer = L.layerGroup().addTo(map);
     const repairLayer = L.layerGroup().addTo(map);
     const innkeeperLayer = L.layerGroup().addTo(map);
-    const mailAuctionLayer = L.layerGroup().addTo(map);
+    const mailboxLayer = L.layerGroup().addTo(map);
+    const auctionLayer = L.layerGroup().addTo(map);
     const classTrainersLayer = L.layerGroup().addTo(map);
     const profTrainersLayer = L.layerGroup().addTo(map);
     const zoneLinksLayer = L.layerGroup().addTo(map);
@@ -1244,6 +1259,7 @@
     const corpseLayer = L.layerGroup().addTo(map);
     const customPinsLayer = L.layerGroup().addTo(map);
 
+    const STORAGE_LAYERS_KEY = "ac_layers_v1";
     const layerState = {
       activeQuests: true,
       doneQuests: true,
@@ -1253,13 +1269,25 @@
       transport: true,
       repair: true,
       innkeeper: true,
-      mailAuction: true,
+      mailbox: true,
+      auction: true,
       classTrainers: true,
       profTrainers: true,
       zoneLinks: true,
       trail: false,
       grid: true
     };
+    try {
+      const savedLayers = JSON.parse(localStorage.getItem(STORAGE_LAYERS_KEY) || "null");
+      if (savedLayers && typeof savedLayers === "object") {
+        Object.keys(layerState).forEach((k) => {
+          if (typeof savedLayers[k] === "boolean") layerState[k] = savedLayers[k];
+        });
+      }
+    } catch (_e) {}
+    function saveLayerState() {
+      try { localStorage.setItem(STORAGE_LAYERS_KEY, JSON.stringify(layerState)); } catch (_e) {}
+    }
 
     // --- Capa de Servicios: Reparar/Vender (yunque/forjita), Instructores de clase y profesion ---
     // Todos los puntos de reparacion verificados para WoW: Forever (herreros, armeros, mercaderes de armas/armaduras e intendentes con reparacion)
@@ -1665,7 +1693,8 @@
     function renderServices(mapId) {
       repairLayer.clearLayers();
       innkeeperLayer.clearLayers();
-      mailAuctionLayer.clearLayers();
+      mailboxLayer.clearLayers();
+      auctionLayer.clearLayers();
       classTrainersLayer.clearLayers();
       profTrainersLayer.clearLayers();
       if (!mapId) return;
@@ -1674,7 +1703,7 @@
       const playerFaction = (latestData && latestData.faction) ? String(latestData.faction).toLowerCase() : "";
       lastRenderedFaction = playerFaction;
 
-      // Posiciones ya ocupadas por vuelos/barcos/zepelines para que los iconos no se pisen entre si
+      // Posiciones ya ocupadas por vuelos/barcos/zepelines para evitar solapamiento exacto sin alejar los pines del pueblo
       const occupied = [];
       if (layerState.transport && Array.isArray(TRANSPORT_NODES)) {
         TRANSPORT_NODES.forEach((tn) => {
@@ -1682,20 +1711,20 @@
         });
       }
 
-      const MIN_SEP = 0.023; // separacion minima en unidades compensadas (aspecto 3:2)
+      // Separacion compacta (~1.1 % del mapa, maximo ~1.8 %) para que siempre queden dentro del mismo poblado
+      const MIN_SEP = 0.0115;
       const isTooClose = (x, y) => occupied.some((o) => Math.hypot((x - o.x) * 1.5, y - o.y) < MIN_SEP);
       const pickNonOverlappingPos = (ox, oy) => {
         if (!isTooClose(ox, oy)) return { x: ox, y: oy };
         const rings = [
-          { r: 0.024, steps: 8, phase: 0 },
-          { r: 0.044, steps: 12, phase: Math.PI / 12 },
-          { r: 0.064, steps: 16, phase: 0 }
+          { r: 0.0115, steps: 8, phase: Math.PI / 8 },
+          { r: 0.0185, steps: 12, phase: 0 }
         ];
         for (const ring of rings) {
           for (let i = 0; i < ring.steps; i++) {
             const ang = ring.phase + (i * 2 * Math.PI) / ring.steps;
-            const cx = Math.max(0.015, Math.min(0.985, ox + (Math.cos(ang) * ring.r) / 1.5));
-            const cy = Math.max(0.015, Math.min(0.985, oy + Math.sin(ang) * ring.r));
+            const cx = Math.max(0.01, Math.min(0.99, ox + (Math.cos(ang) * ring.r) / 1.5));
+            const cy = Math.max(0.01, Math.min(0.99, oy + Math.sin(ang) * ring.r));
             if (!isTooClose(cx, cy)) return { x: cx, y: cy };
           }
         }
@@ -1705,7 +1734,8 @@
       const isServiceKindVisible = (kind) => {
         if (kind === "repair") return layerState.repair;
         if (kind === "innkeeper") return layerState.innkeeper;
-        if (kind === "mailbox" || kind === "auction") return layerState.mailAuction;
+        if (kind === "mailbox") return layerState.mailbox;
+        if (kind === "auction") return layerState.auction;
         if (kind === "class") return layerState.classTrainers;
         if (kind === "prof") return layerState.profTrainers;
         return true;
@@ -1720,27 +1750,27 @@
         const isMyClass = n.kind === "class" && playerClass && n.classFile === playerClass;
         let cls = "repair";
         let targetLayer = repairLayer;
-        let size = 24;
+        let size = 21;
         if (n.kind === "innkeeper") {
           cls = "innkeeper";
           targetLayer = innkeeperLayer;
-          size = 24;
+          size = 21;
         } else if (n.kind === "mailbox") {
           cls = "mailbox";
-          targetLayer = mailAuctionLayer;
-          size = 23;
+          targetLayer = mailboxLayer;
+          size = 20;
         } else if (n.kind === "auction") {
           cls = "auction";
-          targetLayer = mailAuctionLayer;
-          size = 25;
+          targetLayer = auctionLayer;
+          size = 22;
         } else if (n.kind === "class") {
           cls = isMyClass ? "class-trainer my-class" : "class-trainer";
           targetLayer = classTrainersLayer;
-          size = isMyClass ? 26 : 22;
+          size = isMyClass ? 23 : 20;
         } else if (n.kind === "prof") {
           cls = "prof-trainer";
           targetLayer = profTrainersLayer;
-          size = 22;
+          size = 20;
         }
 
         const drawPos = isServiceKindVisible(n.kind) ? pickNonOverlappingPos(n.x, n.y) : { x: n.x, y: n.y };
@@ -3638,7 +3668,8 @@
       toggle(transportLayer, layerState.transport);
       toggle(repairLayer, layerState.repair);
       toggle(innkeeperLayer, layerState.innkeeper);
-      toggle(mailAuctionLayer, layerState.mailAuction);
+      toggle(mailboxLayer, layerState.mailbox);
+      toggle(auctionLayer, layerState.auction);
       toggle(classTrainersLayer, layerState.classTrainers);
       toggle(profTrainersLayer, layerState.profTrainers);
       toggle(zoneLinksLayer, layerState.zoneLinks);
@@ -3873,32 +3904,79 @@
       syncMobileModalUI();
     };
 
-    const bindLayerCheck = (id, key, onChange) => {
-      document.getElementById(id).addEventListener("change", (e) => {
+    const LAYER_CHECK_MAP = [
+      ["chkActiveQuests", "activeQuests", null],
+      ["chkDoneQuests", "doneQuests", null],
+      ["chkQuestAreas", "questAreas", () => {
+        if (layerState.questAreas && selectedQuestId !== null) renderSelectedQuestArea(selectedQuestId);
+        else questAreasLayer.clearLayers();
+      }],
+      ["chkParty", "party", () => latestData && renderParty(latestData.party || [])],
+      ["chkCustomPins", "customPins", () => latestData && renderCustomPins(getDisplayedMapId())],
+      ["chkTransport", "transport", () => { renderTransport(getDisplayedMapId()); renderServices(getDisplayedMapId()); }],
+      ["chkRepair", "repair", () => renderServices(getDisplayedMapId())],
+      ["chkInnkeeper", "innkeeper", () => renderServices(getDisplayedMapId())],
+      ["chkMailbox", "mailbox", () => renderServices(getDisplayedMapId())],
+      ["chkAuction", "auction", () => renderServices(getDisplayedMapId())],
+      ["chkClassTrainers", "classTrainers", () => renderServices(getDisplayedMapId())],
+      ["chkProfTrainers", "profTrainers", () => renderServices(getDisplayedMapId())],
+      ["chkZoneLinks", "zoneLinks", () => renderZoneLinks(getDisplayedMapId())],
+      ["chkTrail", "trail", () => renderTrail()],
+      ["chkGrid", "grid", null]
+    ];
+
+    function syncLayerCheckboxesFromState() {
+      LAYER_CHECK_MAP.forEach(([id, key]) => {
+        const el = document.getElementById(id);
+        if (el) el.checked = !!layerState[key];
+      });
+    }
+
+    LAYER_CHECK_MAP.forEach(([id, key, onChange]) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.checked = !!layerState[key];
+      el.addEventListener("change", (e) => {
         layerState[key] = e.target.checked;
+        saveLayerState();
         syncLayerVisibility();
         if (onChange) onChange();
       });
-    };
-    bindLayerCheck("chkActiveQuests", "activeQuests");
-    bindLayerCheck("chkDoneQuests", "doneQuests");
-    bindLayerCheck("chkQuestAreas", "questAreas", () => {
-      if (layerState.questAreas && selectedQuestId !== null) renderSelectedQuestArea(selectedQuestId);
-      else questAreasLayer.clearLayers();
     });
-    bindLayerCheck("chkParty", "party", () => latestData && renderParty(latestData.party || []));
-    bindLayerCheck("chkCustomPins", "customPins", () => latestData && renderCustomPins(getDisplayedMapId()));
-    bindLayerCheck("chkTransport", "transport", () => renderTransport(getDisplayedMapId()));
-    bindLayerCheck("chkRepair", "repair", () => renderServices(getDisplayedMapId()));
-    bindLayerCheck("chkInnkeeper", "innkeeper", () => renderServices(getDisplayedMapId()));
-    bindLayerCheck("chkMailAuction", "mailAuction", () => renderServices(getDisplayedMapId()));
-    bindLayerCheck("chkClassTrainers", "classTrainers", () => renderServices(getDisplayedMapId()));
-    bindLayerCheck("chkProfTrainers", "profTrainers", () => renderServices(getDisplayedMapId()));
-    bindLayerCheck("chkZoneLinks", "zoneLinks", () => renderZoneLinks(getDisplayedMapId()));
-    bindLayerCheck("chkTrail", "trail", () => renderTrail());
+
+    document.getElementById("btnLayersAll").onclick = () => {
+      Object.keys(layerState).forEach((k) => { if (k !== "trail") layerState[k] = true; });
+      saveLayerState();
+      syncLayerCheckboxesFromState();
+      syncLayerVisibility();
+      const mid = getDisplayedMapId();
+      renderTransport(mid);
+      renderServices(mid);
+      renderZoneLinks(mid);
+    };
+    document.getElementById("btnLayersQuestsOnly").onclick = () => {
+      layerState.activeQuests = true;
+      layerState.doneQuests = true;
+      layerState.questAreas = true;
+      layerState.party = true;
+      layerState.customPins = true;
+      layerState.transport = false;
+      layerState.repair = false;
+      layerState.innkeeper = false;
+      layerState.mailbox = false;
+      layerState.auction = false;
+      layerState.classTrainers = false;
+      layerState.profTrainers = false;
+      saveLayerState();
+      syncLayerCheckboxesFromState();
+      syncLayerVisibility();
+      const mid = getDisplayedMapId();
+      renderTransport(mid);
+      renderServices(mid);
+    };
+    syncLayerVisibility();
 
     document.getElementById("btnClearGps").onclick = () => clearGpsTarget(false);
-    bindLayerCheck("chkGrid", "grid");
 
     document.getElementById("btnClearTrail").onclick = () => {
       trailPoints = latestData && typeof latestData.x === "number" ? [{ x: latestData.x, y: latestData.y }] : [];
@@ -3953,9 +4031,10 @@
         questSearchPh: "Filtrar misiones o zona...",
         fAll: "Todas", fZone: "Esta zona", fActive: "Activas", fDone: "Listas", fDungeon: "Calabozo", fClass: "Clase", fSeasonal: "Estacional",
         mobileQuests: "Misiones", mobileBags: "Bolsas",
-        layersTitle: "Capas del mapa",
-        lActive: "Misiones activas", lDone: "Misiones listas (?)", lAreas: "Áreas de misión (al seleccionar)", lParty: "Grupo", lCustom: "Pines propios",
-        lTransport: "Transporte y vuelos", lRepair: "Reparar / Vender (yunque)", lInnkeeper: "Posaderos (Piedra de hogar)", lMail: "Correo y Subastas",
+        layersTitle: "Filtros del mapa",
+        layersAll: "Mostrar todo", layersQuestsOnly: "Solo misiones",
+        lActive: "Misiones activas", lDone: "Misiones listas (?)", lAreas: "Áreas de misión (al seleccionar)", lParty: "Grupo", lCustom: "Notas / Pines propios",
+        lTransport: "Transporte y vuelos", lRepair: "Reparar / Vender (yunque)", lInnkeeper: "Posaderos (Piedra de hogar)", lMailbox: "Correo (buzones)", lAuction: "Casas de Subastas",
         lClassTr: "Instructores de clase", lProfTr: "Instructores de profesión", lLinks: "Enlaces entre zonas",
         lTrail: "Rastro recorrido", lGrid: "Grilla cartográfica",
         clearTrail: "Limpiar rastro", refreshMaps: "Recargar mapa",
@@ -3980,9 +4059,10 @@
         questSearchPh: "Filter quests or zone...",
         fAll: "All", fZone: "This zone", fActive: "Active", fDone: "Ready", fDungeon: "Dungeon", fClass: "Class", fSeasonal: "Seasonal",
         mobileQuests: "Quests", mobileBags: "Bags",
-        layersTitle: "Map layers",
-        lActive: "Active quests", lDone: "Ready quests (?)", lAreas: "Quest areas (on select)", lParty: "Party", lCustom: "Custom pins",
-        lTransport: "Transport & flights", lRepair: "Repair / Vendors (anvil)", lInnkeeper: "Innkeepers (Hearthstone)", lMail: "Mail & Auctions",
+        layersTitle: "Map filters",
+        layersAll: "Show all", layersQuestsOnly: "Quests only",
+        lActive: "Active quests", lDone: "Ready quests (?)", lAreas: "Quest areas (on select)", lParty: "Party", lCustom: "Notes / Custom pins",
+        lTransport: "Transport & flights", lRepair: "Repair / Vendors (anvil)", lInnkeeper: "Innkeepers (Hearthstone)", lMailbox: "Mailboxes", lAuction: "Auction Houses",
         lClassTr: "Class trainers", lProfTr: "Profession trainers", lLinks: "Zone links",
         lTrail: "Breadcrumb trail", lGrid: "Coordinate grid",
         clearTrail: "Clear trail", refreshMaps: "Reload map",
@@ -4018,6 +4098,8 @@
       setTxt("mobileQuestsLbl", t.mobileQuests);
       setTxt("mobileBagsLbl", t.mobileBags);
       setTxt("layersTitleLbl", t.layersTitle);
+      setTxt("btnLayersAll", t.layersAll);
+      setTxt("btnLayersQuestsOnly", t.layersQuestsOnly);
       setTxt("lblActiveQuests", t.lActive);
       setTxt("lblDoneQuests", t.lDone);
       setTxt("lblQuestAreas", t.lAreas);
@@ -4026,7 +4108,8 @@
       setTxt("lblTransport", t.lTransport);
       setTxt("lblRepair", t.lRepair);
       setTxt("lblInnkeeper", t.lInnkeeper);
-      setTxt("lblMailAuction", t.lMail);
+      setTxt("lblMailbox", t.lMailbox);
+      setTxt("lblAuction", t.lAuction);
       setTxt("lblClassTrainers", t.lClassTr);
       setTxt("lblProfTrainers", t.lProfTr);
       setTxt("lblZoneLinks", t.lLinks);
