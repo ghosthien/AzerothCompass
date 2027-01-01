@@ -39,14 +39,15 @@ The easiest way to get started is to install the addon from **CurseForge** and d
    - On **first launch only**, it reads your local WoW: Forever installation to assemble the zone maps (~10–15 seconds, stored in `%LOCALAPPDATA%\AzerothCompass\maps\`). From the second launch onward, it starts in **1 second**.
 3. **Does it run automatically when I turn on my PC?**
    - **No, not by default.** It does **not** add itself to Windows Startup unless you choose to. You simply open it when you want to play WoW, and right-click the Ghost icon → **Exit AzerothCompass** when you finish (0% CPU, 0 MB RAM).
-   - **Optional Auto-Start:** If you prefer not to open it manually every session, right-click the Ghost icon → check **"Start with Windows (optional)"**. It will then start silently in the System Tray on boot (no browser popup, no console). You can **uncheck it at any time** in 1 click to disable auto-start immediately.
+   - **Optional Auto-Start:** If you prefer not to open it manually every session, right-click the Ghost icon → click **"Enable start with Windows"**. It will then start silently in the System Tray on boot (no browser popup, no console). You can click **"Disable start with Windows"** at any time in 1 click to turn it off immediately.
+   - **Windows SmartScreen note:** Because this is a free, independent open-source app without a commercial code-signing certificate, Windows SmartScreen may show *"Windows protected your PC"* on the first launch. Click **More info → Run anyway** (or audit/run the open-source Python scripts in Option 2 below, or rebuild the `.exe` yourself).
 4. **System Tray Menu (Right-click Ghost icon):**
    - *Open QR Code (iPad / Phone)* (or left-click the Ghost icon)
    - *Open Map on this PC (2nd Monitor)*
    - *Copy Wi-Fi Link*
-   - *Start with Windows (optional)* (on/off toggle)
+   - *Enable / Disable start with Windows* (1-click toggle)
    - *Refresh local WoW maps* (handy after WoW: Forever patches)
-   - *Switch Language (EN / ES)* and *Exit AzerothCompass*
+   - *Switch language to: Español / English* and *Exit AzerothCompass*
 
 ##### Option 2 — Open-Source Script (`.bat` / `.sh`) [Requires Python 3.10+ · Windows, macOS & Linux]
 Use this option if you are on **macOS / Linux**, or on Windows if you prefer running directly from the open-source Python scripts instead of the `.exe`.
@@ -125,14 +126,15 @@ La forma más sencilla de empezar es instalar el addon desde **CurseForge** y de
    - **Solo la primera vez**, extrae automáticamente los mapas locales desde tu carpeta de WoW: Forever (~10–15 segundos, guardados en `%LOCALAPPDATA%\AzerothCompass\maps\`). Desde la segunda vez en adelante, inicia en **1 segundo**.
 3. **¿Se abre sola al encender el computador o consume recursos?**
    - **No, por defecto NO se inicia con Windows.** No toca el inicio del sistema salvo que tú lo actives. Puedes abrirla solo cuando vayas a jugar WoW y cerrarla con clic derecho en el fantasma → **Salir de AzerothCompass** (0 % CPU, 0 MB RAM).
-   - **Inicio automático opcional:** si prefieres no abrirla manualmente cada vez que juegas, haz clic derecho en el fantasma → marca **"Iniciar con Windows (opcional)"**. A partir de ahí arrancará en silencio junto al reloj (sin abrir navegador ni consola). Puedes **desmarcar esa casilla en cualquier momento** con 1 clic para desactivarlo al instante.
+   - **Inicio automático opcional:** si prefieres no abrirla manualmente cada vez que juegas, haz clic derecho en el fantasma → pulsa **"Activar inicio con Windows"**. A partir de ahí arrancará en silencio junto al reloj (sin abrir navegador ni consola). Puedes pulsar **"Desactivar inicio con Windows"** en cualquier momento con 1 clic para desactivarlo al instante.
+   - **Aviso de Windows SmartScreen:** al ser una app independiente, gratuita y de código abierto sin certificado comercial de pago, Windows SmartScreen puede mostrar *"Windows protegió su PC"* la primera vez que la abras. Pulsa **Más información → Ejecutar de todas formas** (o usa la Opción 2 ejecutando el código fuente en Python, o compila el `.exe` tú mismo).
 4. **Menú de la Bandeja del Sistema (Clic derecho en el ícono del fantasma):**
    - *Abrir código QR (iPad / Celular)* (o clic izquierdo directo en el fantasma)
    - *Abrir mapa en este PC (2do monitor)*
    - *Copiar enlace Wi-Fi*
-   - *Iniciar con Windows (opcional)* (activar/desactivar en 1 clic)
+   - *Activar / Desactivar inicio con Windows* (en 1 clic)
    - *Actualizar mapas locales de WoW* (útil tras nuevos parches de WoW: Forever)
-   - *Cambiar idioma (ES / EN)* y *Salir de AzerothCompass*
+   - *Cambiar idioma a: English / Español* y *Salir de AzerothCompass*
 
 ##### Opción 2 — Script abierto (`.bat` / `.sh`) [Requiere Python 3.10+ · Windows, macOS y Linux]
 Usa esta opción si estás en **macOS / Linux**, o en Windows si prefieres ejecutar el puente directamente desde el código fuente en Python en lugar del `.exe`.
