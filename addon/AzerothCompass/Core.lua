@@ -1289,13 +1289,13 @@ local MODAL_STRINGS = {
     es = {
         sub = "Mapa interactivo para |cff5ec2ffiPad, celular y 2do monitor|r (100 % solo lectura)",
         steps =
-            "|cfff3d7961.|r Instala |cffffffffPython 3.10+|r (en Windows marca 'Add Python to PATH') y descarga el puente en GitHub. Descomprimelo en cualquier carpeta (ej. |cffffffffC:\\AzerothCompass\\|r; no va en AddOns).\n" ..
-            "|cfff3d7962.|r Ejecuta |cffffffffiniciar_windows.bat|r dentro de esa carpeta (o |cffffffffiniciar_mac_linux.sh|r). Abrira automaticamente el |cff5ec2ffcodigo QR|r en tu navegador.\n" ..
-            "|cfff3d7963.|r Posicion, misiones y bolsas se actualizan en vivo (sin /reload) via una micro-linea discreta de |cffffffff60x1 px|r (ocultable con |cfff3d796/ac pixel off|r).",
-        ghLbl = "Descargar puente local en GitHub (clic + Ctrl+C para copiar):",
-        portLbl = "Puerto local (si 8080 esta ocupado, el puente elige uno libre):",
-        urlLbl = "URL del Codigo QR (se abre sola con iniciar_windows.bat; o copiala en tu navegador):",
-        cmdLbl = "Archivo / comando para iniciar el puente dentro de su carpeta:",
+            "|cfff3d7961.|r Descarga |cffffffffAzerothCompass-Companion.exe|r en GitHub Releases (|cff55ff88sin instalar Python|r). En macOS/Linux o scripts .bat/.sh, usa el codigo fuente (requiere Python 3.10+).\n" ..
+            "|cfff3d7962.|r Haz doble clic en la app: el fantasma aparece junto al reloj y abre tu |cff5ec2ffcodigo QR|r. Por defecto NO inicia con Windows (opcional en 1 clic desde su menu).\n" ..
+            "|cfff3d7963.|r Posicion, misiones, bolsas y cadaver se actualizan en vivo (sin /reload) via una micro-linea de |cffffffff60x1 px|r (ocultable con |cfff3d796/ac pixel off|r).",
+        ghLbl = "Descargar Companion App en GitHub Releases (clic + Ctrl+C para copiar):",
+        portLbl = "Puerto local (si 8080 esta ocupado, la app elige uno libre):",
+        urlLbl = "URL del Codigo QR (se abre sola al ejecutar la app; o copiala en tu navegador):",
+        cmdLbl = "App recomendada en Windows (o con puerto personalizado):",
         calBtn = "Calibrar Pixel",
         calHint = "Calibrar Pixel: marca 6 s la linea 60x1 px (debe quedar destapada, sin overlays).",
         calTipTitle = "Calibrar Pixel Bridge",
@@ -1313,13 +1313,13 @@ local MODAL_STRINGS = {
     en = {
         sub = "Live companion map for |cff5ec2ffiPad, mobile & 2nd monitor|r (100% read-only)",
         steps =
-            "|cfff3d7961.|r Install |cffffffffPython 3.10+|r (on Windows check 'Add Python to PATH') and download the bridge from GitHub. Extract it anywhere (e.g. |cffffffffC:\\AzerothCompass\\|r; not inside AddOns).\n" ..
-            "|cfff3d7962.|r Double-click |cffffffffiniciar_windows.bat|r inside that folder (or run |cffffffffiniciar_mac_linux.sh|r). It automatically opens the |cff5ec2ffQR code|r in your browser.\n" ..
-            "|cfff3d7963.|r Position, quests & bags sync live (no /reload needed) via a tiny |cffffffff60x1 px|r strip at top-left (hide anytime with |cfff3d796/ac pixel off|r).",
-        ghLbl = "Download local companion bridge on GitHub (click + Ctrl+C):",
-        portLbl = "Local port (if 8080 is busy, the bridge picks a free port):",
-        urlLbl = "QR Code URL (opens automatically via iniciar_windows.bat, or copy into your browser):",
-        cmdLbl = "Launcher file / command inside the extracted bridge folder:",
+            "|cfff3d7961.|r Download |cffffffffAzerothCompass-Companion.exe|r from GitHub Releases (|cff55ff88no Python required|r). For macOS/Linux or .bat/.sh scripts, use the source ZIP (requires Python 3.10+).\n" ..
+            "|cfff3d7962.|r Double-click the app: the Ghost icon runs in your System Tray and opens your |cff5ec2ffQR code|r. Does NOT auto-start with Windows by default (optional 1-click toggle).\n" ..
+            "|cfff3d7963.|r Position, quests, bags & corpse sync live (no /reload needed) via a tiny |cffffffff60x1 px|r strip at top-left (hide anytime with |cfff3d796/ac pixel off|r).",
+        ghLbl = "Download Companion App on GitHub Releases (click + Ctrl+C):",
+        portLbl = "Local port (if 8080 is busy, the app picks a free port):",
+        urlLbl = "QR Code URL (opens automatically on launch, or copy into your browser):",
+        cmdLbl = "Recommended Windows app (or with custom port):",
         calBtn = "Calibrate Pixel",
         calHint = "Calibrate Pixel: highlights the 60x1 px strip for 6s (keep it uncovered, no overlays).",
         calTipTitle = "Calibrate Pixel Bridge",
@@ -1395,7 +1395,7 @@ local function ShowConnectModal(toggle)
         if connectModal.portBox then connectModal.portBox:SetText(tostring(port)) end
         if connectModal.urlBox then connectModal.urlBox:SetText("http://localhost:" .. port .. "/qr") end
         if connectModal.cmdBox then
-            connectModal.cmdBox:SetText(port == 8080 and "iniciar_windows.bat" or ("iniciar_windows.bat --port " .. port))
+            connectModal.cmdBox:SetText(port == 8080 and "AzerothCompass-Companion.exe" or ("AzerothCompass-Companion.exe --port " .. port))
         end
         connectModal:Show()
         return
@@ -1481,11 +1481,11 @@ local function ShowConnectModal(toggle)
         return lbl
     end
 
-    -- URL oficial del Companion Bridge en GitHub
+    -- URL oficial del Companion App en GitHub Releases
     local ghLbl = MakeFieldLabel(sepMid)
     local ghBox = CreateCleanEditBox("AzerothCompassModalGitHubBox", m, CONTENT_W, 24, false)
     ghBox:SetPoint("TOPLEFT", ghLbl, "BOTTOMLEFT", 0, -4)
-    ghBox:SetText("https://github.com/ghosthien/AzerothCompass")
+    ghBox:SetText("https://github.com/ghosthien/AzerothCompass/releases/latest")
 
     -- Selector de puerto configurable
     local portLbl = MakeFieldLabel(ghBox)
@@ -1509,7 +1509,7 @@ local function ShowConnectModal(toggle)
         AzerothCompassDB.preferredPort = p
         portBox:SetText(tostring(p))
         urlBox:SetText("http://localhost:" .. p .. "/qr")
-        cmdBox:SetText(p == 8080 and "iniciar_windows.bat" or ("iniciar_windows.bat --port " .. p))
+        cmdBox:SetText(p == 8080 and "AzerothCompass-Companion.exe" or ("AzerothCompass-Companion.exe --port " .. p))
     end
 
     portBox:SetScript("OnEnterPressed", function(self)
