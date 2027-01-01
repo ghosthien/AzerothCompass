@@ -17,6 +17,7 @@ import argparse
 import bisect
 import io
 import json
+import os
 import struct
 import sys
 import time
@@ -26,9 +27,17 @@ from typing import Optional
 
 from PIL import Image
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-BRIDGE_DIR = Path(__file__).resolve().parent
-MAPS_DIR = BASE_DIR / "webapp" / "maps"
+IS_FROZEN = getattr(sys, "frozen", False)
+if IS_FROZEN:
+    _BUNDLE_DIR = Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent))
+    _USER_DATA_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "AzerothCompass"
+    BASE_DIR = _BUNDLE_DIR
+    BRIDGE_DIR = _BUNDLE_DIR / "bridge"
+    MAPS_DIR = _USER_DATA_DIR / "maps"
+else:
+    BASE_DIR = Path(__file__).resolve().parent.parent
+    BRIDGE_DIR = Path(__file__).resolve().parent
+    MAPS_DIR = BASE_DIR / "webapp" / "maps"
 LAYOUT_FILE = BRIDGE_DIR / "forever_map_layout.json"
 
 TARGET_SIZE = (1500, 1000)
@@ -360,11 +369,13 @@ def extract_all_maps(
     only_missing: bool = False,
     target_map_id: Optional[int] = None,
     quality: int = 86,
+    maps_dir: Optional[Path] = None,
 ) -> tuple[int, int]:
     """
     Extrae y ensambla automaticamente todos los mapas de WoW: Forever desde el CASC local del usuario.
     Retorna (generados, omitidos).
     """
+    target_maps_dir = Path(maps_dir) if maps_dir else MAPS_DIR
     if not LAYOUT_FILE.exists():
         raise RuntimeError(f"No existe el layout de mapas: {LAYOUT_FILE}")
 
@@ -377,11 +388,11 @@ def extract_all_maps(
     if target_map_id is not None:
         layout = [m for m in layout if int(m["mapId"]) == target_map_id]
 
-    MAPS_DIR.mkdir(parents=True, exist_ok=True)
+    target_maps_dir.mkdir(parents=True, exist_ok=True)
     todo = []
     skipped = 0
     for entry in layout:
-        out_path = MAPS_DIR / f"{entry['mapId']}.webp"
+        out_path = target_maps_dir / f"{entry['mapId']}.webp"
         if only_missing and out_path.exists():
             skipped += 1
             continue
@@ -466,7 +477,7 @@ def extract_all_maps(
 
             cropped = canvas.crop(WOW_TILE_CROP) if (canvas_w == 1024 and canvas_h == 768) else canvas
             rgb = cropped.convert("RGB").resize(TARGET_SIZE, Image.Resampling.LANCZOS)
-            out_path = MAPS_DIR / f"{mid}.webp"
+            out_path = target_maps_dir / f"{mid}.webp"
             rgb.save(out_path, format="WEBP", quality=quality, method=4)
             generated += 1
             print(f"  [OK] mapID={mid:4d} ({ov_count:2d} overlays) -> {out_path.name} ({out_path.stat().st_size / 1024:.0f} KB)")

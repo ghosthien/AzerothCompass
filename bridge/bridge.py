@@ -2,6 +2,7 @@ import argparse
 import asyncio
 import json
 import math
+import os
 import re
 import socket
 import sys
@@ -16,12 +17,24 @@ try:
 except ImportError:
     qrcode = None
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-BRIDGE_DIR = Path(__file__).resolve().parent
-WEBAPP_DIR = BASE_DIR / "webapp"
-MAPS_DIR = WEBAPP_DIR / "maps"
-CONFIG_FILE = BRIDGE_DIR / "config.json"
-LOCAL_CONFIG_FILE = BRIDGE_DIR / "config.local.json"
+IS_FROZEN = getattr(sys, "frozen", False)
+if IS_FROZEN:
+    BUNDLE_DIR = Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent))
+    USER_DATA_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "AzerothCompass"
+    USER_DATA_DIR.mkdir(parents=True, exist_ok=True)
+    BASE_DIR = BUNDLE_DIR
+    BRIDGE_DIR = BUNDLE_DIR / "bridge"
+    WEBAPP_DIR = BUNDLE_DIR / "webapp"
+    MAPS_DIR = USER_DATA_DIR / "maps"
+    CONFIG_FILE = USER_DATA_DIR / "config.json"
+    LOCAL_CONFIG_FILE = USER_DATA_DIR / "config.local.json"
+else:
+    BASE_DIR = Path(__file__).resolve().parent.parent
+    BRIDGE_DIR = Path(__file__).resolve().parent
+    WEBAPP_DIR = BASE_DIR / "webapp"
+    MAPS_DIR = WEBAPP_DIR / "maps"
+    CONFIG_FILE = BRIDGE_DIR / "config.json"
+    LOCAL_CONFIG_FILE = BRIDGE_DIR / "config.local.json"
 
 sys.path.insert(0, str(BRIDGE_DIR))
 try:

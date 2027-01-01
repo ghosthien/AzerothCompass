@@ -5,6 +5,7 @@ __pycache__/
 *.pyo
 dist/
 build/
+build_exe/
 *.spec
 
 # Configuracion local con rutas personales y logs de bandeja

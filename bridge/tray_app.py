@@ -20,14 +20,24 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.request
 import webbrowser
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-BRIDGE_DIR = Path(__file__).resolve().parent
-LOG_FILE = BRIDGE_DIR / "tray.log"
+IS_FROZEN = getattr(sys, "frozen", False)
+if IS_FROZEN:
+    BUNDLE_DIR = Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent))
+    USER_DATA_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "AzerothCompass"
+    USER_DATA_DIR.mkdir(parents=True, exist_ok=True)
+    BASE_DIR = BUNDLE_DIR
+    BRIDGE_DIR = BUNDLE_DIR / "bridge"
+    LOG_FILE = USER_DATA_DIR / "tray.log"
+else:
+    BASE_DIR = Path(__file__).resolve().parent.parent
+    BRIDGE_DIR = Path(__file__).resolve().parent
+    LOG_FILE = BRIDGE_DIR / "tray.log"
 
-# Bajo pythonw.exe en Windows stdout/stderr pueden ser None; redirigimos a tray.log
+# Bajo pythonw.exe o .exe --noconsole en Windows stdout/stderr pueden ser None; redirigimos a tray.log
 if sys.stdout is None or sys.stderr is None:
     try:
         _log_fh = open(LOG_FILE, "a", encoding="utf-8", buffering=1)
@@ -40,6 +50,10 @@ if sys.stdout is None or sys.stderr is None:
 
 sys.path.insert(0, str(BRIDGE_DIR))
 import bridge  # noqa: E402
+try:
+    import casc_extractor  # noqa: E402
+except Exception:
+    casc_extractor = None
 
 try:
     import pystray
@@ -61,9 +75,13 @@ STRINGS = {
         "copy_url": "Copiar enlace Wi-Fi ({url})",
         "copied_title": "AzerothCompass",
         "copied_msg": "Enlace copiado al portapapeles: {url}",
-        "autostart": "Iniciar con Windows",
-        "autostart_on": "Inicio automático con Windows activado.",
+        "autostart": "Iniciar con Windows (opcional)",
+        "autostart_on": "Inicio automático con Windows activado (arranque silencioso).",
         "autostart_off": "Inicio automático con Windows desactivado.",
+        "extract_maps": "Actualizar mapas locales de WoW",
+        "extracting_maps": "Extrayendo mapas locales de WoW (~15 s)...",
+        "maps_ready": "Mapas de WoW listos ({count} mapas). Recarga el navegador si estaba abierto.",
+        "maps_err": "No se encontraron mapas locales de WoW (usando grilla cartográfica).",
         "switch_lang": "Language: English",
         "quit": "Salir de AzerothCompass",
         "started_msg": "Activo en {url}. Clic izquierdo para abrir el QR.",
@@ -78,9 +96,13 @@ STRINGS = {
         "copy_url": "Copy Wi-Fi Link ({url})",
         "copied_title": "AzerothCompass",
         "copied_msg": "Link copied to clipboard: {url}",
-        "autostart": "Start with Windows",
-        "autostart_on": "Start with Windows enabled.",
+        "autostart": "Start with Windows (optional)",
+        "autostart_on": "Start with Windows enabled (silent tray start).",
         "autostart_off": "Start with Windows disabled.",
+        "extract_maps": "Refresh local WoW maps",
+        "extracting_maps": "Extracting local WoW maps (~15 s)...",
+        "maps_ready": "WoW maps ready ({count} maps). Reload browser if already open.",
+        "maps_err": "Local WoW folder not found (using cartographic grid).",
         "switch_lang": "Idioma: Español",
         "quit": "Exit AzerothCompass",
         "started_msg": "Running at {url}. Click icon to open QR code.",
@@ -125,16 +147,25 @@ def set_autostart(enable: bool) -> bool:
         except Exception:
             return False
 
-    pyw = BASE_DIR / ".venv" / "Scripts" / "pythonw.exe"
-    if not pyw.exists():
-        pyw = Path(sys.executable)
-    script = BRIDGE_DIR / "tray_app.py"
-    app_dir = str(BASE_DIR)
-    vbs_content = (
-        'Set sh = CreateObject("WScript.Shell")\n'
-        f'sh.CurrentDirectory = "{app_dir}"\n'
-        f'sh.Run """{pyw}"" ""{script}""", 0, False\n'
-    )
+    if IS_FROZEN:
+        exe_path = Path(sys.executable).resolve()
+        app_dir = str(exe_path.parent)
+        vbs_content = (
+            'Set sh = CreateObject("WScript.Shell")\n'
+            f'sh.CurrentDirectory = "{app_dir}"\n'
+            f'sh.Run """{exe_path}"" --silent", 0, False\n'
+        )
+    else:
+        pyw = BASE_DIR / ".venv" / "Scripts" / "pythonw.exe"
+        if not pyw.exists():
+            pyw = Path(sys.executable)
+        script = BRIDGE_DIR / "tray_app.py"
+        app_dir = str(BASE_DIR)
+        vbs_content = (
+            'Set sh = CreateObject("WScript.Shell")\n'
+            f'sh.CurrentDirectory = "{app_dir}"\n'
+            f'sh.Run """{pyw}"" ""{script}"" --silent", 0, False\n'
+        )
     try:
         vbs_path.parent.mkdir(parents=True, exist_ok=True)
         vbs_path.write_text(vbs_content, encoding="utf-8")
@@ -190,13 +221,36 @@ def load_tray_icon():
     return img
 
 
+def find_running_bridge_port(preferred_port: int = 8080) -> int | None:
+    """Si ya hay una instancia de AzerothCompass corriendo, retorna su puerto."""
+    for p in (preferred_port, preferred_port + 1, preferred_port + 2):
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{p}/api/state", timeout=0.45) as resp:
+                if resp.status == 200 and b'"mapId"' in resp.read(512):
+                    return p
+        except Exception:
+            continue
+    return None
+
+
 def run_tray():
     parser = argparse.ArgumentParser(description="AzerothCompass System Tray App")
     parser.add_argument("--path", "-p", dest="sv_path", default=None)
     parser.add_argument("--port", type=int, default=None)
     parser.add_argument("--no-pixel", action="store_true")
     parser.add_argument("--open-qr", action="store_true")
+    parser.add_argument("--silent", action="store_true", help="Iniciar en bandeja sin abrir el navegador")
     args = parser.parse_args()
+
+    # Al hacer doble clic en el .exe standalone abrimos el QR automaticamente (salvo --silent)
+    should_open_qr = bool(args.open_qr or (IS_FROZEN and not args.silent))
+
+    # Evitar instancias duplicadas: si ya corre en segundo plano, solo abre el QR y sale
+    existing_port = find_running_bridge_port(args.port or 8080)
+    if existing_port is not None:
+        if should_open_qr and not args.silent:
+            webbrowser.open(f"http://localhost:{existing_port}/qr")
+        return
 
     if pystray is None or Image is None:
         print("[WARN] pystray no esta instalado; iniciando puente en modo consola.")
@@ -204,7 +258,7 @@ def run_tray():
             sv_path=args.sv_path,
             port_override=args.port,
             no_pixel=args.no_pixel,
-            open_qr=args.open_qr,
+            open_qr=should_open_qr,
         ))
         return
 
@@ -218,12 +272,45 @@ def run_tray():
     }
     lang_box = {"lang": detect_default_lang()}
     tray_holder = {"icon": None}
+    maps_busy = {"running": False}
 
     def tr(key: str, **kwargs) -> str:
         t = STRINGS.get(lang_box["lang"], STRINGS["en"])
         return t[key].format(**kwargs)
 
+    def run_map_extraction(only_missing: bool = True, notify_user: bool = False):
+        if casc_extractor is None or maps_busy["running"]:
+            return
+        maps_busy["running"] = True
+        icon = tray_holder.get("icon")
+        if notify_user and icon is not None:
+            try:
+                icon.notify(tr("extracting_maps"), "AzerothCompass")
+            except Exception:
+                pass
+        try:
+            gen, skip = casc_extractor.extract_all_maps(
+                only_missing=only_missing,
+                maps_dir=bridge.MAPS_DIR,
+            )
+            if (gen > 0 or notify_user) and icon is not None:
+                try:
+                    icon.notify(tr("maps_ready", count=gen + skip), "AzerothCompass")
+                except Exception:
+                    pass
+        except Exception as e:
+            print(f"[TRAY][MAPAS] {e}")
+            if notify_user and icon is not None:
+                try:
+                    icon.notify(tr("maps_err"), "AzerothCompass")
+                except Exception:
+                    pass
+        finally:
+            maps_busy["running"] = False
+
     def status_text(_item=None) -> str:
+        if maps_busy["running"]:
+            return tr("extracting_maps")
         if not server_info["ready"]:
             return tr("starting")
         snap = bridge.get_runtime_snapshot()
@@ -243,6 +330,15 @@ def run_tray():
                 icon.update_menu()
             except Exception:
                 pass
+        # Primera ejecucion (o extraccion incompleta): extraer mapas locales faltantes en segundo plano
+        existing_maps = len(list(bridge.MAPS_DIR.glob("*.webp"))) if bridge.MAPS_DIR.exists() else 0
+        if casc_extractor is not None and existing_maps < 30:
+            threading.Thread(
+                target=run_map_extraction,
+                args=(True, True),
+                name="AzerothCompassMapExtractor",
+                daemon=True,
+            ).start()
 
     def bridge_thread_target():
         try:
@@ -250,7 +346,7 @@ def run_tray():
                 sv_path=args.sv_path,
                 port_override=args.port,
                 no_pixel=args.no_pixel,
-                open_qr=args.open_qr,
+                open_qr=should_open_qr,
                 stop_event=stop_event,
                 on_ready=on_ready,
                 quiet_banner=True,
@@ -284,6 +380,14 @@ def run_tray():
         except Exception:
             pass
 
+    def on_extract_maps(_icon, _item):
+        threading.Thread(
+            target=run_map_extraction,
+            args=(True, True),
+            name="AzerothCompassMapExtractorManual",
+            daemon=True,
+        ).start()
+
     def on_switch_lang(icon, _item):
         lang_box["lang"] = "en" if lang_box["lang"] == "es" else "es"
         try:
@@ -310,6 +414,8 @@ def run_tray():
                 on_toggle_autostart,
                 checked=lambda _i: is_autostart_enabled(),
             ))
+        if casc_extractor is not None:
+            items.append(pystray.MenuItem(lambda _i: tr("extract_maps"), on_extract_maps))
         items.extend([
             pystray.MenuItem(lambda _i: tr("switch_lang"), on_switch_lang),
             pystray.Menu.SEPARATOR,
