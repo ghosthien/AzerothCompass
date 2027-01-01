@@ -204,38 +204,133 @@ end
 
 local function FindQuestPinFromQuestie(qid, isComplete)
     local loader = _G and _G.QuestieLoader
-    if not loader or not loader.ImportModule then return nil, nil, nil end
-    local okMod, qMap = pcall(loader.ImportModule, loader, "QuestieMap")
-    if not okMod or type(qMap) ~= "table" or type(qMap.questIdFrames) ~= "table" then
+    if not loader then return nil, nil, nil end
+
+    -- Leer _modules sin crear tablas vacias si Questie aun no termino de cargar
+    local mods = type(loader._modules) == "table" and loader._modules or nil
+    local qMap = mods and mods["QuestieMap"] or nil
+
+    -- 1) Pines ya dibujados por Questie en el mapa del mundo (O(1) por questID)
+    if type(qMap) == "table" and type(qMap.questIdFrames) == "table" then
+        local frames = qMap.questIdFrames[qid]
+        if type(frames) == "table" then
+            local bestMap, bestX, bestY = nil, nil, nil
+            for _, frameName in pairs(frames) do
+                local fr = (type(frameName) == "string") and _G[frameName] or nil
+                if type(fr) == "table" and not fr.miniMapIcon then
+                    local um = SafeNum(fr.UiMapID)
+                    local fx = SafeNum(fr.x)
+                    local fy = SafeNum(fr.y)
+                    if um and um > 0 and fx and fy then
+                        local nx = (fx > 1) and (fx / 100.0) or fx
+                        local ny = (fy > 1) and (fy / 100.0) or fy
+                        if nx >= 0 and nx <= 1 and ny >= 0 and ny <= 1 then
+                            local fType = (type(fr.data) == "table") and SafeStr(fr.data.Type) or ""
+                            if isComplete and fType == "complete" then
+                                return math.floor(um), nx, ny
+                            end
+                            if not bestMap then
+                                bestMap, bestX, bestY = math.floor(um), nx, ny
+                            end
+                        end
+                    end
+                end
+            end
+            if bestMap then
+                return bestMap, bestX, bestY
+            end
+        end
+    end
+
+    -- 2) Respaldo directo contra QuestieDB + ZoneDB (cubre cadenas nuevas / zonas remotas
+    --    aunque Questie aun no haya dibujado el frame en el mapa)
+    local qDB = mods and mods["QuestieDB"] or nil
+    local zDB = mods and mods["ZoneDB"] or nil
+    if type(qDB) ~= "table" or not qDB.GetQuest or type(zDB) ~= "table" or not zDB.GetUiMapIdByAreaId then
         return nil, nil, nil
     end
-    local frames = qMap.questIdFrames[qid]
-    if type(frames) ~= "table" then return nil, nil, nil end
 
-    local bestMap, bestX, bestY = nil, nil, nil
-    for _, frameName in pairs(frames) do
-        local fr = (type(frameName) == "string") and _G[frameName] or nil
-        if type(fr) == "table" and not fr.miniMapIcon then
-            local um = SafeNum(fr.UiMapID)
-            local fx = SafeNum(fr.x)
-            local fy = SafeNum(fr.y)
-            if um and um > 0 and fx and fy then
-                -- Questie guarda x,y en 0..100
-                local nx = (fx > 1) and (fx / 100.0) or fx
-                local ny = (fy > 1) and (fy / 100.0) or fy
-                if nx >= 0 and nx <= 1 and ny >= 0 and ny <= 1 then
-                    local fType = (type(fr.data) == "table") and SafeStr(fr.data.Type) or ""
-                    if isComplete and fType == "complete" then
-                        return math.floor(um), nx, ny
+    local okQ, qObj = pcall(qDB.GetQuest, qid)
+    if not okQ or type(qObj) ~= "table" then return nil, nil, nil end
+
+    local function pickFromSpawns(spawns)
+        if type(spawns) ~= "table" then return nil, nil, nil end
+        for areaId, coordsList in pairs(spawns) do
+            if type(areaId) == "number" and type(coordsList) == "table" then
+                local okMap, um = pcall(zDB.GetUiMapIdByAreaId, zDB, areaId)
+                local sm = okMap and SafeNum(um) or nil
+                if sm and sm > 0 then
+                    for _, pt in ipairs(coordsList) do
+                        if type(pt) == "table" then
+                            local fx = SafeNum(pt[1])
+                            local fy = SafeNum(pt[2])
+                            if fx and fy then
+                                local nx = (fx > 1) and (fx / 100.0) or fx
+                                local ny = (fy > 1) and (fy / 100.0) or fy
+                                if nx >= 0 and nx <= 1 and ny >= 0 and ny <= 1 and (nx > 0 or ny > 0) then
+                                    return math.floor(sm), nx, ny
+                                end
+                            end
+                        end
                     end
-                    if not bestMap then
-                        bestMap, bestX, bestY = math.floor(um), nx, ny
+                end
+            end
+        end
+        return nil, nil, nil
+    end
+
+    local function pickFromNpcList(idList)
+        if type(idList) ~= "table" or not qDB.GetNPC then return nil, nil, nil end
+        for _, npcId in ipairs(idList) do
+            local okN, npc = pcall(qDB.GetNPC, qDB, npcId)
+            if okN and type(npc) == "table" and npc.spawns then
+                local m, x, y = pickFromSpawns(npc.spawns)
+                if m then return m, x, y end
+            end
+        end
+        return nil, nil, nil
+    end
+
+    local function pickFromObjList(idList)
+        if type(idList) ~= "table" or not qDB.GetObject then return nil, nil, nil end
+        for _, objId in ipairs(idList) do
+            local okO, obj = pcall(qDB.GetObject, qDB, objId)
+            if okO and type(obj) == "table" and obj.spawns then
+                local m, x, y = pickFromSpawns(obj.spawns)
+                if m then return m, x, y end
+            end
+        end
+        return nil, nil, nil
+    end
+
+    if isComplete and type(qObj.Finisher) == "table" then
+        local m, x, y = pickFromNpcList(qObj.Finisher.NPC)
+        if m then return m, x, y end
+        m, x, y = pickFromObjList(qObj.Finisher.GameObject)
+        if m then return m, x, y end
+    end
+
+    if not isComplete then
+        if type(qObj.triggerEnd) == "table" and type(qObj.triggerEnd[2]) == "table" then
+            local m, x, y = pickFromSpawns(qObj.triggerEnd[2])
+            if m then return m, x, y end
+        end
+        if type(qObj.ObjectiveData) == "table" then
+            for _, od in ipairs(qObj.ObjectiveData) do
+                if type(od) == "table" and od.Id then
+                    if od.Type == "monster" then
+                        local m, x, y = pickFromNpcList({ od.Id })
+                        if m then return m, x, y end
+                    elseif od.Type == "object" then
+                        local m, x, y = pickFromObjList({ od.Id })
+                        if m then return m, x, y end
                     end
                 end
             end
         end
     end
-    return bestMap, bestX, bestY
+
+    return nil, nil, nil
 end
 
 local function CollectQuests(currentMapID, inInstance)
@@ -867,7 +962,9 @@ local function FlushStreamLines(lines)
     end
 end
 
-local function SyncLiveDelta(forceFullQuests)
+local questieRetryScheduled = false
+
+local function SyncLiveDelta(forceFullQuests, allowFollowup)
     liveDeltaPending = false
     if not NS.Pixel or not NS.Pixel.QueueStream or not NS.Pixel.IsEnabled() then return end
 
@@ -884,8 +981,13 @@ local function SyncLiveDelta(forceFullQuests)
     local corpse = CollectCorpse(mapID, inInstance)
 
     local curMap = {}
+    local anyMissingCoords = false
     for _, q in ipairs(quests) do
-        curMap[q.id] = BuildQuestStreamMeta(q)
+        local meta = BuildQuestStreamMeta(q)
+        curMap[q.id] = meta
+        if meta.tx == "" or meta.ty == "" then
+            anyMissingCoords = true
+        end
     end
 
     local bagSig = string.format("%d\t%d\t%d\t%d\t%d",
@@ -947,6 +1049,17 @@ local function SyncLiveDelta(forceFullQuests)
         FlushStreamLines(lines)
         NS.hasQuestUpdate = false
     end
+
+    -- Si alguna mision nueva aun no tenia coordenadas (ej. Questie aun dibujando su pin),
+    -- reintentamos una vez 2.5 s despues para transmitir el pin automaticamente sin /reload.
+    if allowFollowup and anyMissingCoords and not questieRetryScheduled and C_Timer and C_Timer.After then
+        questieRetryScheduled = true
+        C_Timer.After(2.5, function()
+            questieRetryScheduled = false
+            pcall(BuildPayload, "QUESTIE_FOLLOWUP")
+            pcall(SyncLiveDelta, false, false)
+        end)
+    end
 end
 
 local function ScheduleLiveDelta()
@@ -954,10 +1067,10 @@ local function ScheduleLiveDelta()
     liveDeltaPending = true
     if C_Timer and C_Timer.After then
         C_Timer.After(0.75, function()
-            pcall(SyncLiveDelta, false)
+            pcall(SyncLiveDelta, false, true)
         end)
     else
-        pcall(SyncLiveDelta, false)
+        pcall(SyncLiveDelta, false, false)
     end
 end
 
@@ -1627,7 +1740,14 @@ f:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
         pcall(CreateMinimapButton)
         if lastStreamQuests == nil then
-            pcall(SyncLiveDelta, false)
+            pcall(SyncLiveDelta, false, false)
+            -- Re-sincronizar 4.5 s despues de entrar (cuando Questie termina su carga asincrona)
+            if C_Timer and C_Timer.After then
+                C_Timer.After(4.5, function()
+                    pcall(BuildPayload, "QUESTIE_READY")
+                    pcall(SyncLiveDelta, false, false)
+                end)
+            end
         end
         if not welcomeChecked then
             welcomeChecked = true
@@ -1644,9 +1764,9 @@ f:SetScript("OnEvent", function(_, event)
                 end
             end
         end
-    elseif event == "QUEST_LOG_UPDATE" or event == "QUEST_ACCEPTED" or event == "QUEST_REMOVED"
-        or event == "QUEST_TURNED_IN" or event == "BAG_UPDATE_DELAYED" or event == "PLAYER_MONEY"
-        or event == "PLAYER_DEAD" or event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST" then
+    elseif event == "ZONE_CHANGED_NEW_AREA" or event == "QUEST_LOG_UPDATE" or event == "QUEST_ACCEPTED"
+        or event == "QUEST_REMOVED" or event == "QUEST_TURNED_IN" or event == "BAG_UPDATE_DELAYED"
+        or event == "PLAYER_MONEY" or event == "PLAYER_DEAD" or event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST" then
         ScheduleLiveDelta()
     end
 end)
