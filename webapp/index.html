@@ -81,7 +81,8 @@
     }
     body.cinema-mode .topbar { transform: translate(-50%, -24px); }
     body.cinema-mode .preview-banner { opacity: 0 !important; pointer-events: none !important; }
-    body.cinema-mode .gps-bar { opacity: 0 !important; pointer-events: none !important; }
+    body.cinema-mode .gps-bar,
+    body.cinema-mode .quest-focus-card { opacity: 0 !important; pointer-events: none !important; }
     body.cinema-mode .controls { transform: translateX(70px); }
     body.cinema-mode .quest-panel { transform: translateX(-340px); }
     body.cinema-mode .layers-popover { opacity: 0; pointer-events: none; transform: scale(0.95); }
@@ -434,6 +435,55 @@
       background: rgba(255, 255, 255, 0.12); color: inherit;
       font-size: 0.78rem; font-weight: 800; cursor: pointer;
       display: grid; place-items: center;
+    }
+
+    /* Tarjeta flotante inferior para detalle de mision (nunca tapa las zonas celestes del mapa) */
+    .quest-focus-card {
+      position: fixed;
+      left: 50%;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      transform: translate(-50%, 16px);
+      z-index: 1025;
+      width: min(370px, calc(100vw - 420px));
+      min-width: 265px;
+      padding: 11px 13px;
+      border-radius: 15px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: var(--shadow);
+      color: var(--text-main);
+      font-size: 0.8rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease, bottom 0.2s ease;
+    }
+    .quest-focus-card.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate(-50%, 0);
+    }
+    body.gps-active .quest-focus-card {
+      bottom: calc(max(18px, env(safe-area-inset-bottom)) + 52px);
+    }
+    .quest-focus-head {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+    }
+    .quest-focus-objs {
+      margin-top: 6px; max-height: 74px; overflow-y: auto;
+      font-size: 0.76rem; line-height: 1.35; color: var(--text-main);
+    }
+    .quest-focus-foot {
+      margin-top: 8px; padding-top: 7px;
+      border-top: 1px solid var(--item-border);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+    .quest-focus-coords {
+      font-size: 0.73rem; color: var(--text-muted); font-variant-numeric: tabular-nums;
+    }
+    .quest-focus-actions {
+      display: flex; align-items: center; gap: 6px;
     }
 
     .reconnect-bar {
@@ -948,6 +998,16 @@
         top: calc(max(12px, env(safe-area-inset-top)) + 56px);
         bottom: auto; max-width: calc(100vw - 24px);
       }
+      .quest-focus-card,
+      body.gps-active .quest-focus-card {
+        left: 12px; right: 64px; width: auto; min-width: 0;
+        bottom: calc(max(16px, env(safe-area-inset-bottom)) + 56px);
+        transform: translateY(16px);
+      }
+      .quest-focus-card.visible,
+      body.gps-active .quest-focus-card.visible {
+        transform: translateY(0);
+      }
       .preview-banner {
         top: calc(max(12px, env(safe-area-inset-top)) + 56px);
         max-width: calc(100vw - 24px); font-size: 0.76rem;
@@ -1034,6 +1094,8 @@
     <span id="gpsDist" class="gps-dist">--</span>
     <button id="btnClearGps" class="gps-clear-btn" title="Quitar ruta GPS">✕</button>
   </div>
+
+  <div id="questFocusCard" class="quest-focus-card ui-chrome" role="dialog" aria-label="Detalle de misión"></div>
 
   <aside id="questPanel" class="quest-panel ui-chrome">
     <div class="panel-header">
@@ -2371,6 +2433,7 @@
       gpsEndDot = null;
       gpsLayer.clearLayers();
       document.getElementById("gpsBar").classList.remove("visible");
+      document.body.classList.remove("gps-active");
       if (!silent) showToast("Ruta GPS desactivada");
     }
 
@@ -2381,6 +2444,7 @@
         gpsLine = null;
         gpsEndDot = null;
         bar.classList.remove("visible");
+        document.body.classList.remove("gps-active");
         return;
       }
 
@@ -2419,6 +2483,7 @@
       document.getElementById("gpsLabel").textContent = gpsTarget.label;
       document.getElementById("gpsDist").textContent = formatMeters(dist);
       bar.classList.add("visible");
+      document.body.classList.add("gps-active");
     }
 
     window.setGpsTarget = function(mapId, x, y, label, isCorpse = false) {
@@ -2472,8 +2537,10 @@
         if (m) {
           followMode = false;
           document.getElementById("btnFollow").classList.remove("active");
-          map.flyTo(m.getLatLng(), 3.5, { duration: 0.45 });
-          m.openPopup();
+          renderSelectedQuestArea(focusQuestId);
+          if (!fitSelectedQuestZones(focusQuestId)) {
+            map.flyTo(m.getLatLng(), 3.2, { duration: 0.45 });
+          }
         }
         return;
       }
@@ -2505,8 +2572,10 @@
 
       const focusMarker = focusQuestId ? questMarkersById.get(focusQuestId) : null;
       if (focusMarker) {
-        map.flyTo(focusMarker.getLatLng(), 3.5, { duration: 0.45 });
-        focusMarker.openPopup();
+        renderSelectedQuestArea(focusQuestId);
+        if (!fitSelectedQuestZones(focusQuestId)) {
+          map.flyTo(focusMarker.getLatLng(), 3.2, { duration: 0.45 });
+        }
       } else {
         fitMapCentered(true);
       }
@@ -3213,15 +3282,92 @@
     const questAreasById = new Map();
     const questAreaDataById = new Map();
     const questListItemsById = new Map();
+    const questCardDataById = new Map();
+    const questFocusCardEl = document.getElementById("questFocusCard");
     let selectedQuestId = null;
+
+    function hideQuestFocusCard() {
+      if (!questFocusCardEl) return;
+      questFocusCardEl.classList.remove("visible");
+    }
+
+    function renderQuestFocusCard(questId) {
+      if (!questFocusCardEl) return;
+      const info = questCardDataById.get(questId);
+      if (!info) {
+        hideQuestFocusCard();
+        return;
+      }
+      const { q, displayMapId, pinCoords, qKind, diff, xpInfo, qDungeon, zonesCount } = info;
+      const en = isUiEn();
+      const lvlBadge = `<span class="quest-badge diff-${diff}">${en ? "Lv." : "Nv."}${q.level || "?"}</span>`;
+      const kindBadge = `<span class="quest-kind-pill">${escapeHtml(getQuestKindLabel(qKind))}</span>`;
+      const xpBadge = xpInfo ? `<span class="quest-xp-pill">${xpInfo.exact ? "+" : "~"}${xpInfo.xp.toLocaleString(en ? "en-US" : "es-CL")} XP</span>` : "";
+      const dungBadge = qDungeon ? `<span class="quest-badge dungeon">${en ? "Dungeon" : "Calabozo"}</span>` : "";
+      const zonesBadge = zonesCount > 1 ? `<span class="quest-kind-pill">${zonesCount} ${en ? "zones" : "zonas"}</span>` : "";
+      const objHtml = (q.objectives || [])
+        .map(o => `<div style="margin-top:2px; opacity:${o.finished ? 0.58 : 1};">${o.finished ? "✓" : "•"} ${escapeHtml(o.text)}</div>`)
+        .join("");
+      const distPart = !previewMap ? ` · ${formatDistanceToPlayerHtml(pinCoords.x, pinCoords.y)}` : "";
+      const safeTitle = escapeHtml(q.title).replace(/'/g, "\\'");
+      const fitBtn = zonesCount > 1
+        ? `<button class="popup-btn" onclick="window.fitSelectedQuestZones(${Number(q.id)})">${en ? "All zones" : "Ver zonas"}</button>`
+        : "";
+
+      questFocusCardEl.innerHTML = `
+        <div class="quest-focus-head">
+          <div>
+            <span class="quest-popup-title">${escapeHtml(q.title)}</span>
+            <div class="quest-popup-meta">${lvlBadge}${kindBadge}${xpBadge}${dungBadge}${zonesBadge}</div>
+          </div>
+          <button class="gps-clear-btn" onclick="window.clearSelectedQuest()" title="${en ? "Close" : "Cerrar"}">✕</button>
+        </div>
+        ${objHtml ? `<div class="quest-focus-objs">${objHtml}</div>` : ""}
+        <div class="quest-focus-foot">
+          <span class="quest-focus-coords">${(pinCoords.x * 100).toFixed(1)}, ${(pinCoords.y * 100).toFixed(1)}${distPart}</span>
+          <div class="quest-focus-actions">
+            ${fitBtn}
+            <button class="popup-btn" onclick="window.setGpsTarget(${Number(displayMapId)}, ${pinCoords.x}, ${pinCoords.y}, '${safeTitle}')">${en ? "GPS Route" : "Ruta GPS"}</button>
+          </div>
+        </div>
+      `;
+      questFocusCardEl.classList.add("visible");
+    }
+
+    function fitSelectedQuestZones(questId) {
+      const spec = questAreaDataById.get(questId);
+      if (!spec || !spec.shapes || spec.shapes.length <= 1) return false;
+      const pts = [];
+      if (spec.mainPin) pts.push(wowToLatLng(spec.mainPin.x, spec.mainPin.y));
+      spec.shapes.forEach((ar) => {
+        if (ar && typeof ar === "object" && Array.isArray(ar.poly) && ar.poly.length >= 3) {
+          ar.poly.forEach((p) => pts.push(wowToLatLng(Number(p[0]), Number(p[1]))));
+        } else {
+          const cArr = (ar && typeof ar === "object" && Array.isArray(ar.c)) ? ar.c : (Array.isArray(ar) ? ar : null);
+          if (cArr && cArr.length >= 2) pts.push(wowToLatLng(Number(cArr[0]), Number(cArr[1])));
+        }
+      });
+      if (pts.length < 2) return false;
+      const leftPad = (!isCompactScreen() && !questPanelEl.classList.contains("hidden")) ? 350 : 28;
+      map.fitBounds(L.latLngBounds(pts), {
+        paddingTopLeft: [leftPad, 82],
+        paddingBottomRight: [74, 175],
+        maxZoom: 3.3,
+        animate: true
+      });
+      return true;
+    }
+    window.fitSelectedQuestZones = fitSelectedQuestZones;
 
     function clearSelectedQuestArea() {
       selectedQuestId = null;
       questAreasLayer.clearLayers();
       questAreasById.clear();
+      hideQuestFocusCard();
       document.querySelectorAll(".quest-item.selected").forEach((el) => el.classList.remove("selected"));
       document.querySelectorAll(".quest-pin.selected").forEach((el) => el.classList.remove("selected"));
     }
+    window.clearSelectedQuest = clearSelectedQuestArea;
 
     function renderSelectedQuestArea(questId) {
       questAreasLayer.clearLayers();
@@ -3230,7 +3376,10 @@
       document.querySelectorAll(".quest-pin.selected").forEach((el) => el.classList.remove("selected"));
 
       selectedQuestId = questId;
-      if (!questId) return;
+      if (!questId) {
+        hideQuestFocusCard();
+        return;
+      }
 
       const listEl = questListItemsById.get(questId);
       if (listEl) listEl.classList.add("selected");
@@ -3239,6 +3388,9 @@
         const pinEl = m.getElement().querySelector(".quest-pin");
         if (pinEl) pinEl.classList.add("selected");
       }
+
+      // Mostrar ficha de mision en la barra inferior flotante sin tapar el mapa ni las zonas celestes
+      renderQuestFocusCard(questId);
 
       if (!layerState.questAreas) return;
       const spec = questAreaDataById.get(questId);
@@ -3255,6 +3407,7 @@
         interactive: false
       };
 
+      const cardInfo = questCardDataById.get(questId);
       const addSecondaryZoneMarker = (cx, cy, zoneKind, zoneNum) => {
         if (spec.shapes.length <= 1) return;
         if (spec.mainPin && Math.hypot((cx - spec.mainPin.x) * 1.5, cy - spec.mainPin.y) <= 0.03) return;
@@ -3265,9 +3418,16 @@
           iconAnchor: [11, 11],
           html: `<div class="quest-subzone-pin">${makeQuestPinGlyph(zk)}</div>`
         });
-        const tip = `${isUiEn() ? "Zone" : "Zona"} ${zoneNum} · ${getQuestKindLabel(zk)}`;
+        const tip = `${isUiEn() ? "Zone" : "Zona"} ${zoneNum} · ${getQuestKindLabel(zk)} (${isUiEn() ? "tap for GPS" : "toca para GPS"})`;
         const mk = L.marker(wowToLatLng(cx, cy), { icon: subIcon, zIndexOffset: 310 })
           .bindTooltip(tip, { direction: "top", offset: [0, -10] })
+          .on("click", (ev) => {
+            L.DomEvent.stopPropagation(ev);
+            if (cardInfo) {
+              const label = `${cardInfo.q.title} (${isUiEn() ? "Zone" : "Zona"} ${zoneNum})`;
+              window.setGpsTarget(cardInfo.displayMapId, cx, cy, label);
+            }
+          })
           .addTo(questAreasLayer);
         drawn.push(mk);
       };
@@ -3420,6 +3580,7 @@
       questAreasById.clear();
       questAreaDataById.clear();
       questListItemsById.clear();
+      questCardDataById.clear();
       questList.innerHTML = "";
 
       const filtered = quests.filter((q) => {
@@ -3558,34 +3719,17 @@
               questAreaDataById.set(q.id, { shapes: areaList, mainPin: pinCoords, kind: qKind });
             }
 
-            const objHtml = (q.objectives || [])
-              .map(o => `<div style="margin-top:3px; opacity:${o.finished ? 0.6 : 1};">${o.finished ? "✓" : "•"} ${escapeHtml(o.text)}</div>`)
-              .join("");
-            const distPart = !previewMap ? ` · ${formatDistanceToPlayerHtml(pinCoords.x, pinCoords.y)}` : "";
-            const distHtml = `<div style="margin-top:5px; font-size:0.75rem; color:#9eb0c7;">Coords: ${(pinCoords.x * 100).toFixed(1)}, ${(pinCoords.y * 100).toFixed(1)}${distPart}</div>`;
-            const gpsAction = `<div class="popup-btn-row"><button class="popup-btn" onclick="window.setGpsTarget(${Number(displayMapId)}, ${pinCoords.x}, ${pinCoords.y}, '${escapeHtml(q.title).replace(/'/g, "\\'")}')">${isUiEn() ? "GPS Route" : "Trazar ruta GPS"}</button></div>`;
+            const zonesCount = (!q.complete && Array.isArray(q.areas) && Number(q.targetMapId) === Number(displayMapId))
+              ? q.areas.length
+              : 1;
+            questCardDataById.set(q.id, { q, displayMapId, pinCoords, qKind, diff, xpInfo, qDungeon, zonesCount });
+
             const targetLayer = q.complete ? questDoneLayer : questActiveLayer;
-            const lvlBadge = `<span class="quest-badge diff-${diff}">${isUiEn() ? "Lv." : "Nv."}${q.level || "?"}</span>`;
-            const kindBadge = `<span class="quest-kind-pill">${escapeHtml(getQuestKindLabel(qKind))}</span>`;
-            const xpBadge = xpInfo ? `<span class="quest-xp-pill">${xpInfo.exact ? "+" : "~"}${xpInfo.xp.toLocaleString(isUiEn() ? "en-US" : "es-CL")} XP</span>` : "";
-            const dungBadge = qDungeon ? `<span class="quest-badge dungeon">${isUiEn() ? "Dungeon" : "Calabozo"}</span>` : "";
-            const zonesCountNote = (!q.complete && Array.isArray(q.areas) && q.areas.length > 1 && Number(q.targetMapId) === Number(displayMapId))
-              ? `<span class="quest-kind-pill">${q.areas.length} ${isUiEn() ? "zones" : "zonas"}</span>`
-              : "";
-            const popupHtml = `
-              <div>
-                <span class="quest-popup-title">${escapeHtml(q.title)}</span>
-                <div class="quest-popup-meta">${lvlBadge}${kindBadge}${xpBadge}${dungBadge}${zonesCountNote}</div>
-                ${objHtml}
-                ${distHtml}
-                ${gpsAction}
-              </div>
-            `;
             marker = L.marker(qlatlng, { icon: qIcon, zIndexOffset: q.complete ? 420 : (diff === "gray" ? 120 : 280) })
-              .bindPopup(popupHtml)
-              .on("popupopen", () => renderSelectedQuestArea(q.id))
-              .on("popupclose", () => {
-                if (selectedQuestId === q.id) clearSelectedQuestArea();
+              .on("click", (ev) => {
+                L.DomEvent.stopPropagation(ev);
+                map.closePopup();
+                renderSelectedQuestArea(q.id);
               })
               .addTo(targetLayer);
             questMarkersById.set(q.id, marker);
@@ -3629,9 +3773,11 @@
               if (isCompactScreen()) closeQuestPanel();
               followMode = false;
               document.getElementById("btnFollow").classList.remove("active");
+              map.closePopup();
               renderSelectedQuestArea(q.id);
-              map.flyTo(marker.getLatLng(), 3.2, { duration: 0.45 });
-              marker.openPopup();
+              if (!fitSelectedQuestZones(q.id)) {
+                map.flyTo(marker.getLatLng(), 3.2, { duration: 0.45 });
+              }
             } else if (isCompactScreen()) {
               showToast(isUiEn() ? "This quest has no coordinates on this map" : "Esta misión no tiene coordenadas en este mapa");
             }
