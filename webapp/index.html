@@ -1601,6 +1601,43 @@
       const playerFaction = (latestData && latestData.faction) ? String(latestData.faction).toLowerCase() : "";
       lastRenderedFaction = playerFaction;
 
+      // Posiciones ya ocupadas por vuelos/barcos/zepelines para que los iconos no se pisen entre si
+      const occupied = [];
+      if (layerState.transport && Array.isArray(TRANSPORT_NODES)) {
+        TRANSPORT_NODES.forEach((tn) => {
+          if (tn.mapId === mid) occupied.push({ x: tn.x, y: tn.y });
+        });
+      }
+
+      const MIN_SEP = 0.023; // separacion minima en unidades compensadas (aspecto 3:2)
+      const isTooClose = (x, y) => occupied.some((o) => Math.hypot((x - o.x) * 1.5, y - o.y) < MIN_SEP);
+      const pickNonOverlappingPos = (ox, oy) => {
+        if (!isTooClose(ox, oy)) return { x: ox, y: oy };
+        const rings = [
+          { r: 0.024, steps: 8, phase: 0 },
+          { r: 0.044, steps: 12, phase: Math.PI / 12 },
+          { r: 0.064, steps: 16, phase: 0 }
+        ];
+        for (const ring of rings) {
+          for (let i = 0; i < ring.steps; i++) {
+            const ang = ring.phase + (i * 2 * Math.PI) / ring.steps;
+            const cx = Math.max(0.015, Math.min(0.985, ox + (Math.cos(ang) * ring.r) / 1.5));
+            const cy = Math.max(0.015, Math.min(0.985, oy + Math.sin(ang) * ring.r));
+            if (!isTooClose(cx, cy)) return { x: cx, y: cy };
+          }
+        }
+        return { x: ox, y: oy };
+      };
+
+      const isServiceKindVisible = (kind) => {
+        if (kind === "repair") return layerState.repair;
+        if (kind === "innkeeper") return layerState.innkeeper;
+        if (kind === "mailbox" || kind === "auction") return layerState.mailAuction;
+        if (kind === "class") return layerState.classTrainers;
+        if (kind === "prof") return layerState.profTrainers;
+        return true;
+      };
+
       SERVICE_NODES.filter(n => n.mapId === mid).forEach((n) => {
         // Filtrar posaderos (Piedra de hogar) estrictamente por faccion del personaje + neutrales
         if (n.kind === "innkeeper") {
@@ -1633,6 +1670,9 @@
           size = 22;
         }
 
+        const drawPos = isServiceKindVisible(n.kind) ? pickNonOverlappingPos(n.x, n.y) : { x: n.x, y: n.y };
+        if (isServiceKindVisible(n.kind)) occupied.push(drawPos);
+
         const icon = L.divIcon({
           className: "",
           iconSize: [size, size],
@@ -1662,7 +1702,7 @@
             ${gpsBtn}
           </div>
         `;
-        L.marker(wowToLatLng(n.x, n.y), { icon, zIndexOffset: isMyClass ? 620 : 520 })
+        L.marker(wowToLatLng(drawPos.x, drawPos.y), { icon, zIndexOffset: isMyClass ? 620 : 520 })
           .bindPopup(popupHtml)
           .addTo(targetLayer);
       });

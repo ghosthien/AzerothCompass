@@ -76,7 +76,11 @@ Use this option if you are on **macOS / Linux**, or on Windows if you prefer run
 - **Smart Objective Icons, WoW Difficulty Colors & Translucent Quest Areas:** Active quest markers on the map automatically display icons matching the objective type — **Sword** (Kill), **Skull + Sword** (Kill & Loot), **Pouch** (Gather), and **Cogwheel** (Interact) — colored by World of Warcraft's official difficulty scale (**Gray**, **Green**, **Yellow**, **Orange**, **Red**), paired with **translucent cyan objective zone overlays** (toggleable in Layers) that highlight when you hover or select a quest, while completed turn-ins stand out with a glowing **`?`** pin.
 - **Complete Repair, Innkeeper (Hearthstone) & Service Layers (50 Zones):** Includes 149 verified repair hubs and **58 faction-filtered Innkeepers** across Kalimdor, Eastern Kingdoms, capitals, and WoW: Forever zones (Mount Hyjal, Zephras Isle, Riverglades, Shen'dralas) — automatically showing only your faction's + Neutral Hearthstone inns, alongside blacksmiths, armorsmiths, weaponsmiths, flight masters, boats, zeppelins, mailboxes, auction houses, and class/profession trainers.
 - **Optional Questie Compatibility:** Works 100% standalone using WoW's native APIs, and automatically reads **Questie** map pins in read-only mode as a fallback for classic/hint quests Blizzard does not mark natively.
-- **Full Mobile & Bilingual UI (EN / ES):** Dedicated bottom dock for Quests and Bags on smartphones, Cinema Mode, Dark/Parchment themes, custom pins with distance in meters, and automatic English/Spanish interface detection.
+- **Live GPS Guidance & Distance in Meters:** Tap **GPS Route** on any quest, corpse, repair vendor, innkeeper, flight master, mailbox, auction house, trainer, or custom note to draw a live route line with real-time distance (`m` / `km`) and directional arrow.
+- **Custom Map Notes & Persistent Pins:** Long-press (tablet/phone) or right-click (PC) anywhere on the map to save your own notes and markers (farming spots, rare spawns, reminders) with live distance to your character and 1-click GPS routing.
+- **Interactive World & Continent Map + Zone Links:** Tap neighboring zone arrows or the Globe button to explore Kalimdor, Eastern Kingdoms, or any zone map, and jump back to your live zone in 1 tap.
+- **Read-Only Bag Viewer & Auto-Sell Gray Junk:** Check your free bag slots, gold, and item list on your tablet/browser without opening bags in-game, plus optional automatic selling of gray junk items at vendors (`/ac junk on|off`).
+- **Full Mobile & Bilingual UI (EN / ES):** Dedicated bottom dock for Quests and Bags on smartphones, Cinema Mode, Dark/Parchment themes, breadcrumb trail, live party pins, and automatic English/Spanish interface detection.
 
 ### In-Game Commands & Minimap Button
 *(Both `/ac` and `/atm` work identically)*
@@ -164,7 +168,11 @@ Usa esta opción si estás en **macOS / Linux**, o en Windows si prefieres ejecu
 - **Íconos inteligentes de misión, colores de dificultad y áreas celestes:** cada misión activa en el mapa muestra un ícono según su objetivo — **Espada** (Matar), **Calavera + Espada** (Matar y recoger botín), **Bolsa** (Recolección) y **Engranaje** (Interactuar) — coloreado según la escala oficial de World of Warcraft (**Gris**, **Verde**, **Amarillo**, **Naranja**, **Rojo**), junto con **zonas celestes semitransparentes** (activables en Capas) que marcan el área de trabajo y se resaltan al pasar o seleccionar la misión, mientras las misiones listas para entregar destacan con un **`?`** luminoso.
 - **Cobertura completa de reparación, posaderos (Piedra de hogar) y servicios (50 zonas):** 149 puntos verificados de reparación y **58 posaderos filtrados automáticamente por tu facción** en Kalimdor, Reinos del Este, capitales y zonas de WoW: Forever (Monte Hyjal, Isla de Zephras, Clarofluvial, Shen'dralas) — mostrando solo las posadas de tu facción + neutrales, junto con herreros, armeros, mercaderes de armas/armaduras, vuelos, barcos, zepelines, buzones, subastas e instructores.
 - **Compatibilidad opcional con Questie:** funciona 100 % solo con APIs nativas de WoW, y si tienes **Questie** instalado lee sus pines en modo solo lectura como respaldo para misiones clásicas o de pistas.
-- **Diseño móvil y bilingüe (ES / EN):** botones inferiores dedicados para Misiones y Bolsas en celulares, Modo Cine, temas Oscuro/Pergamino, marcas personalizadas con distancia en metros y detección automática de idioma.
+- **Guía GPS en vivo y distancia en metros:** pulsa **Ruta GPS** en cualquier misión, cadáver, reparación, posadero, vuelo, buzón, subasta, instructor o nota propia para trazar una línea en vivo con distancia (`m` / `km`) y flecha direccional.
+- **Notas personalizadas y pines persistentes en el mapa:** mantén presionado (iPad/celular) o haz clic derecho (PC) en cualquier punto del mapa para guardar tus propias notas y marcas (rutas de farmeo, enemigos raros, recordatorios) con distancia en vivo y ruta GPS en 1 clic.
+- **Mapa interactivo de Continentes/Azeroth y enlaces entre zonas:** toca las flechas de zonas vecinas o el botón del globo para explorar Kalimdor, Reinos del Este o cualquier zona y vuelve a tu mapa real con un toque.
+- **Visor de bolsas solo lectura y auto-venta de grises:** revisa espacio libre, oro y objetos de tus bolsas desde el mapa sin tapar el juego, además de venta automática opcional de objetos grises al hablar con mercaderes (`/ac junk on|off`).
+- **Diseño móvil y bilingüe (ES / EN):** botones inferiores dedicados para Misiones y Bolsas en celulares, Modo Cine, temas Oscuro/Pergamino, rastro recorrido, pines de grupo en vivo y detección automática de idioma.
 
 ### Comandos en WoW y botón del minimapa
 *(Alias disponibles: `/ac` o `/atm`)*
@@ -189,5 +197,5 @@ Usa esta opción si estás en **macOS / Linux**, o en Windows si prefieres ejecu
 ---
 
 ## License & Contact / Licencia y contacto
-**MIT License** — Developed by **Ghost** © 2026 (`ghost.swengineer@proton.me`)  
+**GNU General Public License v3.0 (GPL-3.0)** — Developed by **Ghost** © 2026 (`ghost.swengineer@proton.me`)  
 Repository: https://github.com/ghosthien/AzerothCompass
