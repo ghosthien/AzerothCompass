@@ -817,7 +817,7 @@ local function AutoSellJunkItems()
 
     if soldStacks > 0 then
         print(string.format(
-            "|cffc8a45d[AzerothCompass]|r Vendidos %d objeto(s) gris(es) por |cfff3d796%s|r. (Manten Shift al abrir mercader para omitir)",
+            "|cffc8a45d[AzerothCompass]|r Vendidos %d objeto(s) gris(es) por |cfff3d796%s|r. (Mantén Shift al abrir mercader para omitir)",
             soldItems, FormatCopper(totalCopper)
         ))
     end
@@ -1379,27 +1379,27 @@ local welcomeChecked = false
 
 local MODAL_STRINGS = {
     es = {
-        sub = "Mapa interactivo para |cff5ec2ffiPad, celular y 2do monitor|r (100 % solo lectura)",
+        sub = "Mapa interactivo para |cff5ec2ffiPad, celular y 2.° monitor|r (100 % solo lectura)",
         steps =
-            "|cfff3d7961.|r Descarga |cffffffffAzerothCompass-Companion.exe|r en GitHub Releases (|cff55ff88sin instalar Python|r). En macOS/Linux o scripts .bat/.sh, usa el codigo fuente (requiere Python 3.10+).\n" ..
-            "|cfff3d7962.|r Haz doble clic en la app: el fantasma aparece junto al reloj y abre tu |cff5ec2ffcodigo QR|r. Por defecto NO inicia con Windows (opcional en 1 clic desde su menu).\n" ..
-            "|cfff3d7963.|r Posicion, misiones, bolsas y cadaver se actualizan en vivo (sin /reload) via una micro-linea de |cffffffff60x1 px|r (ocultable con |cfff3d796/ac pixel off|r).",
+            "|cfff3d7961.|r Descarga |cffffffffAzerothCompass-Companion.exe|r en GitHub Releases (|cff55ff88sin instalar Python|r). En macOS/Linux o scripts .bat/.sh, usa el código fuente (requiere Python 3.10+).\n" ..
+            "|cfff3d7962.|r Haz doble clic en la app: el fantasma aparece junto al reloj y abre tu |cff5ec2ffcódigo QR|r. Por defecto NO se inicia con Windows (opcional en 1 clic desde su menú).\n" ..
+            "|cfff3d7963.|r Posición, misiones, bolsas y cadáver se actualizan en vivo (sin /reload) vía una micro-línea de |cffffffff60×1 px|r (ocultable con |cfff3d796/ac pixel off|r).",
         ghLbl = "Descargar Companion App en GitHub Releases (clic + Ctrl+C para copiar):",
-        portLbl = "Puerto local (si 8080 esta ocupado, la app elige uno libre):",
-        urlLbl = "URL del Codigo QR (se abre sola al ejecutar la app; o copiala en tu navegador):",
+        portLbl = "Puerto local (si 8080 está ocupado, la app elige uno libre):",
+        urlLbl = "URL del código QR (se abre sola al ejecutar la app; o cópiala en tu navegador):",
         cmdLbl = "App recomendada en Windows (o con puerto personalizado):",
-        calBtn = "Calibrar Pixel",
-        calHint = "Calibrar Pixel: marca 6 s la linea 60x1 px (debe quedar destapada, sin overlays).",
+        calBtn = "Calibrar Píxel",
+        calHint = "Calibrar Píxel: resalta 6 s la línea de 60×1 px (debe quedar destapada, sin overlays).",
         calTipTitle = "Calibrar Pixel Bridge",
-        calTipBody = "Muestra durante 6 s una etiqueta junto a la micro-linea de 60x1 px en la esquina superior izquierda para comprobar que esta visible y sin otro addon encima (util si el puente no enlaza el tiempo real).",
+        calTipBody = "Muestra durante 6 s una etiqueta junto a la micro-línea de 60×1 px en la esquina superior izquierda para comprobar que está visible y sin otro addon encima (útil si el puente no enlaza el tiempo real).",
         okBtn = "Entendido",
         langBtn = "EN",
         footer = "Desarrollado por Ghost · © 2026 · ghost.swengineer@proton.me · /ac connect",
         ttQr = "QR local: ",
-        ttPixel = "Tiempo real (Pixel): ",
-        ttLeft = "|cfff3d796Clic izquierdo:|r Abrir guia de conexion y QR",
+        ttPixel = "Tiempo real (Píxel): ",
+        ttLeft = "|cfff3d796Clic izquierdo:|r Abrir guía de conexión y QR",
         ttRight = "|cfff3d796Clic derecho:|r Sincronizar misiones/bolsas (/ac r)",
-        ttShift = "|cfff3d796Shift + Clic derecho:|r Activar/ocultar linea Pixel",
+        ttShift = "|cfff3d796Shift + Clic derecho:|r Activar/ocultar línea Píxel",
         ttDrag = "|cff9eb0c7Arrastra para mover alrededor del minimapa|r",
     },
     en = {
@@ -1870,15 +1870,15 @@ SlashCmdList["AZEROTHCOMPASS"] = function(msg)
     if msg == "help" or msg == "ayuda" then
         print("|cffc8a45d[AzerothCompass v1.0.0]|r Comandos disponibles (alias: /ac o /atm):")
         print("  |cfff3d796/ac|r                   - Muestra tu zona, mapID, coordenadas y misiones.")
-        print("  |cfff3d796/ac connect|r           - Abre la guia de conexion, URL de QR y selector de puerto.")
-        print("  |cfff3d796/ac minimap|r           - Muestra u oculta el boton del minimapa.")
-        print("  |cfff3d796/ac sync|r              - Envia todas tus misiones en vivo sin hacer /reload.")
+        print("  |cfff3d796/ac connect|r           - Abre la guía de conexión, URL de QR y selector de puerto.")
+        print("  |cfff3d796/ac minimap|r           - Muestra u oculta el botón del minimapa.")
+        print("  |cfff3d796/ac sync|r              - Envía todas tus misiones en vivo sin hacer /reload.")
         print("  |cfff3d796/ac r|r                 - Guarda misiones/bolsas completas y recarga la interfaz.")
-        print("  |cfff3d796/ac junk on|off|r       - Activa o desactiva venta automatica de objetos grises.")
+        print("  |cfff3d796/ac junk on|off|r       - Activa o desactiva venta automática de objetos grises.")
         print("  |cfff3d796/ac pixel on|off|r      - Activa u oculta la tira en tiempo real (Pixel Bridge).")
         print("  |cfff3d796/ac pixel calibrate|r   - Muestra la tira con marcador durante 6 s.")
-        print("  |cfff3d796/ac pixel size 2|3|4|6|r  - Ajusta el tamano de la micro-linea (defecto: 2 = 60x1 px).")
-        print("  |cfff3d796/ac debug|r             - Muestra que APIs de pines/POIs devuelven datos.")
+        print("  |cfff3d796/ac pixel size 2|3|4|6|r  - Ajusta el tamaño de la micro-línea (defecto: 2 = 60×1 px).")
+        print("  |cfff3d796/ac debug|r             - Muestra qué APIs de pines/POIs devuelven datos.")
         return
     end
 
