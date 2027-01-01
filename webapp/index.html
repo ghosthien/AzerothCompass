@@ -471,6 +471,7 @@
       display: grid; place-items: center;
       border: 1.8px solid #ffffff;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+      transition: margin 0.14s ease;
     }
     .service-pin.repair {
       width: 21px; height: 21px;
@@ -1690,6 +1691,87 @@
     }
 
     let lastRenderedFaction = null;
+    let serviceMarkerEntries = [];
+    let currentServiceMapId = null;
+
+    function isServiceKindVisible(kind) {
+      if (kind === "repair") return layerState.repair;
+      if (kind === "innkeeper") return layerState.innkeeper;
+      if (kind === "mailbox") return layerState.mailbox;
+      if (kind === "auction") return layerState.auction;
+      if (kind === "class") return layerState.classTrainers;
+      if (kind === "prof") return layerState.profTrainers;
+      return true;
+    }
+
+    // Separacion estrictamente en pixeles de pantalla (NUNCA altera las coordenadas reales del mapa).
+    // Al acercar el zoom, los edificios se separan solos y cada icono queda en su coordenada 100% exacta.
+    function updateServiceScreenLayout() {
+      if (!currentServiceMapId || !serviceMarkerEntries.length) return;
+      const mid = Number(currentServiceMapId);
+      const occupiedPx = [];
+
+      if (layerState.transport && Array.isArray(TRANSPORT_NODES)) {
+        TRANSPORT_NODES.forEach((tn) => {
+          if (tn.mapId === mid) {
+            const p = map.latLngToLayerPoint(wowToLatLng(tn.x, tn.y));
+            occupiedPx.push({ x: p.x, y: p.y });
+          }
+        });
+      }
+
+      const MIN_PX = 12;
+      const isTooClosePx = (px, py) => occupiedPx.some((o) => Math.hypot(px - o.x, py - o.y) < MIN_PX);
+      const rings = [
+        { r: 9, steps: 6, phase: 0 },
+        { r: 13, steps: 8, phase: Math.PI / 8 }
+      ];
+
+      // Priorizar posada, correo, subasta y reparacion en su punto exacto antes que instructores secundarios
+      const priority = { innkeeper: 1, mailbox: 2, auction: 3, repair: 4, class: 5, prof: 6 };
+      const sorted = [...serviceMarkerEntries].sort((a, b) => (priority[a.kind] || 9) - (priority[b.kind] || 9));
+
+      sorted.forEach((entry) => {
+        const el = entry.marker.getElement();
+        const pinEl = el ? el.querySelector(".service-pin") : null;
+        if (!isServiceKindVisible(entry.kind)) {
+          if (pinEl) { pinEl.style.marginLeft = "0px"; pinEl.style.marginTop = "0px"; }
+          return;
+        }
+        const basePt = map.latLngToLayerPoint(entry.latlng);
+        let dx = 0;
+        let dy = 0;
+        if (isTooClosePx(basePt.x, basePt.y)) {
+          let found = false;
+          for (const ring of rings) {
+            for (let i = 0; i < ring.steps; i++) {
+              const ang = ring.phase + (i * 2 * Math.PI) / ring.steps;
+              const cx = basePt.x + Math.cos(ang) * ring.r;
+              const cy = basePt.y + Math.sin(ang) * ring.r;
+              if (!isTooClosePx(cx, cy)) {
+                dx = cx - basePt.x;
+                dy = cy - basePt.y;
+                found = true;
+                break;
+              }
+            }
+            if (found) break;
+          }
+          if (!found) {
+            // Ultimo respaldo: micro-desplazamiento acotado (<= 8 px) para jamas sacar el icono del poblado
+            const ang = (occupiedPx.length * 2.39996) % (Math.PI * 2);
+            dx = Math.cos(ang) * 8;
+            dy = Math.sin(ang) * 8;
+          }
+        }
+        occupiedPx.push({ x: basePt.x + dx, y: basePt.y + dy });
+        if (pinEl) {
+          pinEl.style.marginLeft = `${dx.toFixed(1)}px`;
+          pinEl.style.marginTop = `${dy.toFixed(1)}px`;
+        }
+      });
+    }
+
     function renderServices(mapId) {
       repairLayer.clearLayers();
       innkeeperLayer.clearLayers();
@@ -1697,49 +1779,13 @@
       auctionLayer.clearLayers();
       classTrainersLayer.clearLayers();
       profTrainersLayer.clearLayers();
+      serviceMarkerEntries = [];
+      currentServiceMapId = mapId ? Number(mapId) : null;
       if (!mapId) return;
       const mid = Number(mapId);
       const playerClass = (latestData && latestData.class) ? String(latestData.class).toUpperCase() : "";
       const playerFaction = (latestData && latestData.faction) ? String(latestData.faction).toLowerCase() : "";
       lastRenderedFaction = playerFaction;
-
-      // Posiciones ya ocupadas por vuelos/barcos/zepelines para evitar solapamiento exacto sin alejar los pines del pueblo
-      const occupied = [];
-      if (layerState.transport && Array.isArray(TRANSPORT_NODES)) {
-        TRANSPORT_NODES.forEach((tn) => {
-          if (tn.mapId === mid) occupied.push({ x: tn.x, y: tn.y });
-        });
-      }
-
-      // Separacion compacta (~1.1 % del mapa, maximo ~1.8 %) para que siempre queden dentro del mismo poblado
-      const MIN_SEP = 0.0115;
-      const isTooClose = (x, y) => occupied.some((o) => Math.hypot((x - o.x) * 1.5, y - o.y) < MIN_SEP);
-      const pickNonOverlappingPos = (ox, oy) => {
-        if (!isTooClose(ox, oy)) return { x: ox, y: oy };
-        const rings = [
-          { r: 0.0115, steps: 8, phase: Math.PI / 8 },
-          { r: 0.0185, steps: 12, phase: 0 }
-        ];
-        for (const ring of rings) {
-          for (let i = 0; i < ring.steps; i++) {
-            const ang = ring.phase + (i * 2 * Math.PI) / ring.steps;
-            const cx = Math.max(0.01, Math.min(0.99, ox + (Math.cos(ang) * ring.r) / 1.5));
-            const cy = Math.max(0.01, Math.min(0.99, oy + Math.sin(ang) * ring.r));
-            if (!isTooClose(cx, cy)) return { x: cx, y: cy };
-          }
-        }
-        return { x: ox, y: oy };
-      };
-
-      const isServiceKindVisible = (kind) => {
-        if (kind === "repair") return layerState.repair;
-        if (kind === "innkeeper") return layerState.innkeeper;
-        if (kind === "mailbox") return layerState.mailbox;
-        if (kind === "auction") return layerState.auction;
-        if (kind === "class") return layerState.classTrainers;
-        if (kind === "prof") return layerState.profTrainers;
-        return true;
-      };
 
       SERVICE_NODES.filter(n => n.mapId === mid).forEach((n) => {
         // Filtrar posaderos (Piedra de hogar) estrictamente por faccion del personaje + neutrales
@@ -1773,9 +1819,7 @@
           size = 20;
         }
 
-        const drawPos = isServiceKindVisible(n.kind) ? pickNonOverlappingPos(n.x, n.y) : { x: n.x, y: n.y };
-        if (isServiceKindVisible(n.kind)) occupied.push(drawPos);
-
+        const latlng = wowToLatLng(n.x, n.y);
         const icon = L.divIcon({
           className: "",
           iconSize: [size, size],
@@ -1805,10 +1849,12 @@
             ${gpsBtn}
           </div>
         `;
-        L.marker(wowToLatLng(drawPos.x, drawPos.y), { icon, zIndexOffset: isMyClass ? 620 : 520 })
+        const marker = L.marker(latlng, { icon, zIndexOffset: isMyClass ? 620 : 520 })
           .bindPopup(popupHtml)
           .addTo(targetLayer);
+        serviceMarkerEntries.push({ marker, latlng, kind: n.kind, size });
       });
+      updateServiceScreenLayout();
     }
 
     // --- Capa de Transporte (Zepelines, Barcos y Maestros de Vuelo de Classic/Forever) ---
@@ -2506,7 +2552,10 @@
     let lastAnimTs = 0;
 
     map.on("zoomstart", () => { isMapZooming = true; });
-    map.on("zoomend", () => { isMapZooming = false; });
+    map.on("zoomend", () => {
+      isMapZooming = false;
+      updateServiceScreenLayout();
+    });
 
     function ensurePlayerMarker(latlng) {
       if (playerMarker) return playerMarker;
