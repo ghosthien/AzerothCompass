@@ -392,12 +392,12 @@ local function CollectQuestAreasFromQuestie(qid, targetMapId)
 
     local out = {}
     for _, cl in ipairs(clusters) do
-        local maxD = 0.032
+        local maxD = (#cl.pts <= 2) and 0.017 or 0.026
         for _, p in ipairs(cl.pts) do
             local d = math.sqrt((p.x - cl.cx) * (p.x - cl.cx) + (p.y - cl.cy) * (p.y - cl.cy))
-            if d + 0.018 > maxD then maxD = d + 0.018 end
+            if d + 0.012 > maxD then maxD = d + 0.012 end
         end
-        if maxD > 0.095 then maxD = 0.095 end
+        if maxD > 0.058 then maxD = 0.058 end
         table.insert(out, { x = cl.cx, y = cl.cy, r = maxD })
     end
     return out

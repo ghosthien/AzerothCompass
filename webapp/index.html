@@ -2869,15 +2869,17 @@
       let hasSlayLoot = false;
       let hasInteract = false;
 
-      const interactRe = /\b(habla|hablar|inspecciona|investiga|explora|descubre|activa|examina|lee|usa|enciende|toca|entrega|ll[eé]vale|escolta|protege|defiende|visit|speak|talk|inspect|investigate|explore|discover|activate|examine|read|use|deliver|escort|protect|defend|signal|plant|place|free|rescue|libera|rescata)\b/i;
+      const interactRe = /\b(habla|hablar|encuentra|encontrar|busca|buscar|localiza|re[uú]nete|pres[eé]ntate|inspecciona|investiga|explora|descubre|activa|examina|lee|usa|enciende|toca|entrega|ll[eé]vale|escolta|protege|defiende|visit|speak|talk|find|locate|search|meet|report|inspect|investigate|explore|discover|activate|examine|read|use|deliver|escort|protect|defend|signal|plant|place|free|rescue|libera|rescata)\b/i;
       const killWordRe = /\b(slain|killed|dead|muert[oa]s?|derrotad[oa]s?|asesinad[oa]s?|eliminad[oa]s?|abatid[oa]s?)\b/i;
-      const dropPartRe = /\b(ojo|ojos|colmillo|colmillos|brazal|brazales|collar|collares|piel|pieles|pelaje|oreja|orejas|cabeza|cabezas|cuerno|cuernos|garra|garras|ala|alas|sangre|coraz[oó]n|pezu[nñ]a|escama|escamas|pluma|plumas|carne|hueso|huesos|cr[aá]neo|insignia|medall[oó]n|bandana|pa[nñ]uelo|pata|patas|diente|dientes|gl[aá]ndula|veneno|esencia|coraza|caparaz[oó]n|eye|eyes|fang|fangs|bracer|bracers|necklace|pelt|pelts|hide|ear|ears|head|heads|horn|horns|claw|claws|wing|wings|blood|heart|hoof|scale|scales|feather|meat|bone|bones|skull|insignia|bandana|paw|tooth|teeth|tusk|tusks|venom|ichor|gland|talon|snout|mane|tail|shell)\b/i;
-      const gatherWordRe = /\b(caja|cajas|caj[oó]n|saco|sacos|cofre|cofres|hierba|flor|flores|ra[ií]z|ra[ií]ces|mineral|mena|piedra|cristal|gema|reliquia|pergamino|libro|carta|nota|diario|llave|agua|vial|frasco|barril|madera|le[nñ]a|fruta|seta|hongo|huevo|huevos|herramienta|suministro|suministros|paquete|bolsa|crate|crates|chest|herb|flower|root|ore|stone|crystal|gem|relic|scroll|book|letter|note|journal|key|water|vial|barrel|wood|fruit|mushroom|egg|eggs|tool|supplies|supply|package|sack|bag|artifact|plan|plans|blueprint)\b/i;
+      const dropPartRe = /\b(ojo|ojos|colmillo|colmillos|brazal|brazales|collar|collares|piel|pieles|pellejo|pellejos|pelaje|antena|antenas|espina|espinas|oreja|orejas|cabeza|cabezas|cuerno|cuernos|garra|garras|ala|alas|cola|colas|pico|picos|sangre|coraz[oó]n|pezu[nñ]a|pezu[nñ]as|escama|escamas|pluma|plumas|carne|hueso|huesos|cr[aá]neo|insignia|medall[oó]n|bandana|pa[nñ]uelo|pata|patas|diente|dientes|gl[aá]ndula|veneno|esencia|coraza|caparaz[oó]n|aguij[oó]n|tent[aá]culo|mand[ií]bula|cerebro|h[ií]gado|costilla|costillas|trofeo|cenizas|polvo|esquirla|fragmento|n[uú]cleo|eye|eyes|fang|fangs|bracer|bracers|necklace|pelt|pelts|hide|fur|antenna|antennae|spine|spines|ear|ears|head|heads|horn|horns|claw|claws|wing|wings|tail|beak|blood|heart|hoof|hooves|scale|scales|feather|meat|bone|bones|skull|insignia|bandana|paw|tooth|teeth|tusk|tusks|venom|ichor|gland|talon|snout|mane|shell|carapace|chitin|stinger|tentacle|jaw|brain|liver|gizzard|rib|ribs|trophy|ashes|dust|shard|core|sinew)\b/i;
+      const gatherWordRe = /\b(caja|cajas|caj[oó]n|saco|sacos|cofre|cofres|hierba|flor|flores|ra[ií]z|ra[ií]ces|mineral|mena|piedra|cristal|gema|reliquia|pergamino|libro|carta|nota|diario|llave|agua|vial|frasco|barril|madera|le[nñ]a|fruta|seta|hongo|huevo|huevos|galleta|galletas|leche|barra|barras|herramienta|suministro|suministros|paquete|bolsa|crate|crates|chest|herb|flower|root|ore|stone|crystal|gem|relic|scroll|book|letter|note|journal|key|water|vial|barrel|wood|fruit|mushroom|egg|eggs|cookie|cookies|milk|bar|bars|tool|supplies|supply|package|sack|bag|artifact|plan|plans|blueprint)\b/i;
 
       for (const o of list) {
         const typ = String(o.type || "").toLowerCase();
         const txt = String(o.text || "");
-        if (typ === "monster") {
+        if (interactRe.test(txt)) {
+          hasInteract = true;
+        } else if (typ === "monster") {
           hasKill = true;
         } else if (typ === "object" || typ === "event" || typ === "reputation" || typ === "log") {
           hasInteract = true;
@@ -2885,9 +2887,7 @@
           if (dropPartRe.test(txt)) hasSlayLoot = true;
           else hasLoot = true;
         } else {
-          if (interactRe.test(txt)) {
-            hasInteract = true;
-          } else if (killWordRe.test(txt)) {
+          if (killWordRe.test(txt)) {
             hasKill = true;
           } else if (dropPartRe.test(txt)) {
             hasSlayLoot = true;
@@ -2937,6 +2937,26 @@
       if (kind === "loot") return en ? "Gather" : "Recolección";
       if (kind === "interact") return en ? "Interact" : "Interactuar";
       return en ? "Objective" : "Objetivo";
+    }
+
+    function getQuestFallbackRadius(q, qKind) {
+      if (qKind === "interact") return 0.017;
+      const objs = (Array.isArray(q.objectives) ? q.objectives : []).filter(o => !o.finished);
+      if (!objs.length) return 0.022;
+      let maxReq = 0;
+      let sumReq = 0;
+      for (const o of objs) {
+        const m = String(o.text || "").match(/(\d+)\s*\/\s*(\d+)/);
+        if (m) {
+          const req = parseInt(m[2], 10) || 1;
+          if (req > maxReq) maxReq = req;
+          sumReq += req;
+        }
+      }
+      // Un solo jefe/objetivo (ej. 0/1 Cabeza de Chol'aruk, 0/1 Cabeza de Serena, 0/1 Pellejo de Echeyakee)
+      if (maxReq <= 1 && objs.length === 1) return 0.017;
+      if (sumReq <= 6) return 0.030;
+      return 0.040;
     }
 
     function highlightQuestArea(questId, active) {
@@ -3078,13 +3098,13 @@
             if (!q.complete) {
               const areaList = (Array.isArray(q.areas) && q.areas.length > 0 && Number(q.targetMapId) === Number(displayMapId))
                 ? q.areas
-                : [[pinCoords.x, pinCoords.y, qKind === "interact" ? 0.028 : 0.048]];
+                : [[pinCoords.x, pinCoords.y, getQuestFallbackRadius(q, qKind)]];
               const shapes = [];
               areaList.forEach((ar) => {
                 if (!Array.isArray(ar) || ar.length < 3) return;
                 const ax = Number(ar[0]), ay = Number(ar[1]), rad = Number(ar[2]);
                 if (!Number.isFinite(ax) || !Number.isFinite(ay) || !Number.isFinite(rad)) return;
-                const radiusUnits = Math.max(2.6, Math.min(11.5, rad * 118));
+                const radiusUnits = Math.max(1.7, Math.min(6.4, rad * 105));
                 const blob = L.circle(wowToLatLng(ax, ay), {
                   radius: radiusUnits,
                   color: "#7dd3fc",
