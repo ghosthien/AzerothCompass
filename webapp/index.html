@@ -706,12 +706,42 @@
     }
     .quest-pin {
       width: 28px; height: 28px; border-radius: 50%;
-      background: #c8a45d; color: #111; font-weight: 900;
+      background: #e6bc45; color: #111; font-weight: 900;
       display: grid; place-items: center; font-size: 15px;
       border: 2px solid #fff5d6;
-      box-shadow: 0 0 14px rgba(200, 164, 93, 0.85);
+      box-shadow: 0 0 14px rgba(230, 188, 69, 0.88);
     }
-    .quest-pin.done { background: #3dd68c; border-color: #e4fff1; box-shadow: 0 0 14px rgba(61, 214, 140, 0.85); }
+    .quest-pin.diff-gray {
+      background: #7d8796; color: #111;
+      border-color: #dce3ee;
+      box-shadow: 0 0 10px rgba(125, 135, 150, 0.72);
+      opacity: 0.9;
+    }
+    .quest-pin.diff-green {
+      background: #3bc965; color: #0a1f10;
+      border-color: #dcffe6;
+      box-shadow: 0 0 14px rgba(59, 201, 101, 0.85);
+    }
+    .quest-pin.diff-yellow {
+      background: #e6bc45; color: #111;
+      border-color: #fff5d6;
+      box-shadow: 0 0 14px rgba(230, 188, 69, 0.88);
+    }
+    .quest-pin.diff-orange {
+      background: #f58229; color: #1b0a00;
+      border-color: #ffe6d1;
+      box-shadow: 0 0 14px rgba(245, 130, 41, 0.9);
+    }
+    .quest-pin.diff-red {
+      background: #e64545; color: #ffffff;
+      border-color: #ffd6d6;
+      box-shadow: 0 0 15px rgba(230, 69, 69, 0.92);
+    }
+    .quest-pin.done {
+      background: #22d3a6; color: #04211a;
+      border-color: #e4fff8;
+      box-shadow: 0 0 15px rgba(34, 211, 166, 0.92);
+    }
 
     .custom-pin {
       width: 26px; height: 26px; border-radius: 50% 50% 50% 0;
@@ -2930,21 +2960,23 @@
           let marker = null;
           if (pinCoords) {
             const qlatlng = wowToLatLng(pinCoords.x, pinCoords.y);
+            const pinCls = q.complete ? "done" : ("diff-" + diff);
             const qIcon = L.divIcon({
               className: "",
               iconSize: [28, 28],
               iconAnchor: [14, 14],
-              html: `<div class="quest-pin ${q.complete ? "done" : ""}">${q.complete ? "?" : "!"}</div>`
+              html: `<div class="quest-pin ${pinCls}">${q.complete ? "?" : "!"}</div>`
             });
             const objHtml = (q.objectives || [])
               .map(o => `<div style="margin-top:3px; opacity:${o.finished ? 0.6 : 1};">${o.finished ? "✓" : "•"} ${escapeHtml(o.text)}</div>`)
               .join("");
             const distPart = !previewMap ? ` · ${formatDistanceToPlayerHtml(pinCoords.x, pinCoords.y)}` : "";
             const distHtml = `<div style="margin-top:5px; font-size:0.75rem; color:#9eb0c7;">Coords: ${(pinCoords.x * 100).toFixed(1)}, ${(pinCoords.y * 100).toFixed(1)}${distPart}</div>`;
-            const gpsAction = `<div class="popup-btn-row"><button class="popup-btn" onclick="window.setGpsTarget(${Number(displayMapId)}, ${pinCoords.x}, ${pinCoords.y}, '${escapeHtml(q.title).replace(/'/g, "\\'")}')">Trazar ruta GPS</button></div>`;
+            const gpsAction = `<div class="popup-btn-row"><button class="popup-btn" onclick="window.setGpsTarget(${Number(displayMapId)}, ${pinCoords.x}, ${pinCoords.y}, '${escapeHtml(q.title).replace(/'/g, "\\'")}')">${isEn() ? "GPS Route" : "Trazar ruta GPS"}</button></div>`;
             const targetLayer = q.complete ? questDoneLayer : questActiveLayer;
-            marker = L.marker(qlatlng, { icon: qIcon })
-              .bindPopup(`<b style="color:#f3d796;">${escapeHtml(q.title)}</b>${objHtml}${distHtml}${gpsAction}`)
+            const lvlBadge = `<span class="quest-badge diff-${diff}" style="margin-right:6px;">${isEn() ? "Lv." : "Nv."}${q.level || "?"}</span>`;
+            marker = L.marker(qlatlng, { icon: qIcon, zIndexOffset: q.complete ? 420 : (diff === "gray" ? 120 : 280) })
+              .bindPopup(`<div>${lvlBadge}<b style="color:#f3d796;">${escapeHtml(q.title)}</b></div>${objHtml}${distHtml}${gpsAction}`)
               .addTo(targetLayer);
             questMarkersById.set(q.id, marker);
           }
