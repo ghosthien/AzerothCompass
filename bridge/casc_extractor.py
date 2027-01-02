@@ -314,6 +314,7 @@ class LocalCASCStorage:
             pos = 12
 
         result: dict[int, bytes] = {}
+        best_score: dict[int, int] = {}
         n = len(raw)
 
         while pos + 12 <= n:
@@ -349,17 +350,29 @@ class LocalCASCStorage:
             if has_name_hash:
                 pos += num_records * 8
 
-            # Preferir entradas globales o enUS/esMX/esES si aparecen duplicadas
-            is_preferred_locale = bool(locale_flags & (0xFFFFFFFF if locale_flags == 0xFFFFFFFF else (0x2 | 0x40 | 0x80)))
+            # Elegir SIEMPRE una entrada cuyo EKey exista realmente en el CASC local del usuario
+            # (funciona en cualquier idioma: enUS, esMX, esES, deDE, frFR, ptBR, ruRU, koKR, zhCN, etc.)
+            # Nota: 0x2=enUS, 0x200=enGB, 0x80=esES, 0x1000=esMX (0x40 es zhCN, nunca debe pisar un locale local!)
+            if locale_flags == 0xFFFFFFFF:
+                loc_prio = 20
+            elif locale_flags & (0x1000 | 0x80):
+                loc_prio = 26
+            elif locale_flags & (0x2 | 0x200):
+                loc_prio = 25
+            else:
+                loc_prio = 10
+
             for i, fid in enumerate(fids):
                 if fid in wanted_fids:
-                    if fid not in result or is_preferred_locale:
-                        off = ckeys_start + i * 16
-                        result[fid] = raw[off:off + 16]
-
-            if len(result) == len(wanted_fids):
-                # Aun pueden haber bloques con mejor locale, pero para texturas worldmap son All-locale
-                pass
+                    off = ckeys_start + i * 16
+                    ckey = raw[off:off + 16]
+                    ekey = self.ckey_to_ekey(ckey)
+                    in_local = bool(ekey and (ekey[:9] in self.idx_map))
+                    score = loc_prio if in_local else 0
+                    prev_score = best_score.get(fid, -1)
+                    if score > prev_score:
+                        best_score[fid] = score
+                        result[fid] = ckey
 
         return result
 
